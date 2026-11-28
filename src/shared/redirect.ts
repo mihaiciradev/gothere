@@ -1,4 +1,4 @@
-const ALLOWED_SECTIONS = ["/discover", "/events", "/checkout", "/tickets", "/organizer", "/control", "/privacy", "/sign-in", "/sign-up"];
+const ALLOWED_SECTIONS = ["/discover", "/events", "/checkout", "/tickets", "/notifications", "/organizer", "/control", "/privacy", "/sign-in", "/sign-up"];
 
 /**
  * Returns a same-origin relative path that is safe to redirect to after sign-in, or the fallback.

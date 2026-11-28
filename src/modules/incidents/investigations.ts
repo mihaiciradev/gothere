@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { DbExecutor } from "@/infrastructure/db/client";
+import type { Database, DbExecutor } from "@/infrastructure/db/client";
 import { investigationPackages } from "@/infrastructure/db/schema";
 import { AppError } from "@/shared/errors";
 import { assertUuid } from "@/shared/ids";
@@ -68,6 +68,7 @@ export type ExternalAgentPort = {
   executor: string;
   launch(input: { packageId: string; name: string; prompt: string }): Promise<{ agentId: string; runId: string | null; url: string | null; alreadyExisted: boolean }>;
   runState(agentId: string, runId: string): Promise<{ status: string; terminal: boolean; succeeded: boolean; prUrl: string | null; branch: string | null }>;
+  cancelRun(agentId: string, runId: string): Promise<void>;
   isPermanentError?(error: unknown): boolean;
 };
 
@@ -84,12 +85,15 @@ export function safeHttpsUrl(value: string | null | undefined): string | null {
   }
 }
 
-/** External runs started this calendar month (UTC) by an executor, for the hard monthly ceiling. */
+/**
+ * External runs counted against the monthly ceiling (UTC calendar month): every package whose launch slot was taken
+ * this month — launching, started, finished or failed after starting. Refused launches release their slot.
+ */
 export async function externalRunsThisMonth(db: DbExecutor, executor: string): Promise<number> {
   const result = await db.execute<{ runs: number }>(sql`
     SELECT count(*)::int AS runs FROM investigation_packages
-    WHERE executor = ${executor} AND status IN ('dispatched', 'completed', 'failed') AND external_ref IS NOT NULL
-      AND updated_at >= date_trunc('month', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`);
+    WHERE executor = ${executor} AND external_started_at IS NOT NULL
+      AND external_started_at >= date_trunc('month', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`);
   return result.rows[0]?.runs ?? 0;
 }
 
@@ -107,15 +111,37 @@ export function agentPrompt(markdown: string): string {
 }
 
 /**
- * Job: starts the external run for an approved dispatch. Runs outside any transaction (network call), re-checks
- * the package state and the monthly ceiling, and records the run reference. A retried job adopts the run an
- * earlier attempt started (deterministic agent id), so it can never pay twice.
+ * Takes this package's launch slot under a global advisory lock, so concurrent approvals can never exceed the
+ * monthly ceiling. Idempotent: a package that already holds its slot keeps it (job retries).
  */
-export async function dispatchInvestigation(db: DbExecutor, agent: ExternalAgentPort, packageId: string, limits: { monthlyRunLimit: number }) {
+async function reserveLaunchSlot(db: Database, packageId: string, executor: string, monthlyRunLimit: number): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('gothere:external-agent-runs'))`);
+    const [pkg] = await tx.select().from(investigationPackages).where(eq(investigationPackages.id, packageId)).for("update");
+    if (!pkg || pkg.status !== "dispatch_requested") return false;
+    if (pkg.externalStartedAt) return true;
+    if ((await externalRunsThisMonth(tx, executor)) >= monthlyRunLimit) return false;
+    await tx
+      .update(investigationPackages)
+      .set({ executor, externalStatus: "LAUNCHING", externalStartedAt: sql`now()` })
+      .where(eq(investigationPackages.id, packageId));
+    return true;
+  });
+}
+
+/**
+ * Job: starts the external run for an approved dispatch. The slot is reserved first (short transaction); the network
+ * call happens outside any transaction; a retried job adopts the run an earlier attempt started (deterministic agent
+ * id → 409 agent_id_conflict), so it never pays twice. Transient errors retry with backoff (job max 3 attempts).
+ */
+export async function dispatchInvestigation(db: Database, agent: ExternalAgentPort, packageId: string, limits: { monthlyRunLimit: number }) {
   const pkg = await getInvestigationPackage(db, packageId);
   if (pkg.status !== "dispatch_requested") return { started: false, reason: `package is ${pkg.status}` };
-  if ((await externalRunsThisMonth(db, agent.executor)) >= limits.monthlyRunLimit) {
-    await recordDispatchOutcome(db, packageId, { status: "failed", executor: agent.executor });
+  if (!(await reserveLaunchSlot(db, packageId, agent.executor, limits.monthlyRunLimit))) {
+    await db
+      .update(investigationPackages)
+      .set({ status: "failed", executor: agent.executor, externalStatus: "LIMIT_REACHED" })
+      .where(and(eq(investigationPackages.id, packageId), eq(investigationPackages.status, "dispatch_requested")));
     await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_not_executed", actorType: "system", actorUserId: null, detail: { packageId, executed: false, reason: "monthly external run limit reached" } });
     return { started: false, reason: "monthly external run limit reached" };
   }
@@ -125,11 +151,15 @@ export async function dispatchInvestigation(db: DbExecutor, agent: ExternalAgent
     launched = await agent.launch({ packageId, name: `gothere incident ${pkg.incidentId.slice(0, 8)}`, prompt: agentPrompt(markdown) });
   } catch (error) {
     if (agent.isPermanentError?.(error)) {
-      await recordDispatchOutcome(db, packageId, { status: "failed", executor: agent.executor });
+      // Refused by the provider: nothing ran, so the slot is released (externalStartedAt cleared).
+      await db
+        .update(investigationPackages)
+        .set({ status: "failed", executor: agent.executor, externalStatus: "REFUSED", externalStartedAt: null })
+        .where(eq(investigationPackages.id, packageId));
       await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_not_executed", actorType: "system", actorUserId: null, detail: { packageId, executed: false, reason: "external agent refused the request" } });
       return { started: false, reason: "external agent refused the request" };
     }
-    throw error; // transient: the job retries with backoff
+    throw error; // transient: the job retries with backoff and keeps the slot
   }
   await db
     .update(investigationPackages)
@@ -146,10 +176,13 @@ export async function dispatchInvestigation(db: DbExecutor, agent: ExternalAgent
   return { started: true, agentId: launched.agentId };
 }
 
-/** Maintenance stage: polls dispatched runs (at most `limit`, each at most every 2 minutes) and records outcomes. */
-export async function syncExternalInvestigations(db: DbExecutor, agent: ExternalAgentPort, options: { limit?: number } = {}) {
+/**
+ * Maintenance stage: polls dispatched runs (at most `limit`, each at most every 2 minutes), records outcomes and the
+ * pull request, and cancels runs still active after `maxRunMinutes` (Cursor documents no maximum run time).
+ */
+export async function syncExternalInvestigations(db: DbExecutor, agent: ExternalAgentPort, options: { limit?: number; maxRunMinutes?: number } = {}) {
   const due = await db
-    .select()
+    .select({ pkg: investigationPackages, overdue: sql<boolean>`${investigationPackages.externalStartedAt} < now() - make_interval(mins => ${options.maxRunMinutes ?? 60})` })
     .from(investigationPackages)
     .where(
       and(
@@ -160,17 +193,23 @@ export async function syncExternalInvestigations(db: DbExecutor, agent: External
     )
     .limit(options.limit ?? 5);
   let updated = 0;
-  for (const pkg of due) {
+  for (const { pkg, overdue } of due) {
     const [agentId, runId] = (pkg.externalRef ?? "").split("/");
     if (!agentId || !runId) continue;
-    const state = await agent.runState(agentId, runId);
+    let state = await agent.runState(agentId, runId);
+    let cancelled = false;
+    if (!state.terminal && overdue) {
+      await agent.cancelRun(agentId, runId);
+      state = { ...state, status: "CANCELLED", terminal: true, succeeded: false };
+      cancelled = true;
+    }
     const status = state.terminal ? (state.succeeded ? "completed" : "failed") : "dispatched";
     await db
       .update(investigationPackages)
-      .set({ status, externalStatus: state.status, externalPrUrl: safeHttpsUrl(state.prUrl) ?? pkg.externalPrUrl, externalSyncedAt: sql`now()` })
+      .set({ status, externalStatus: cancelled ? "CANCELLED_MAX_DURATION" : state.status, externalPrUrl: safeHttpsUrl(state.prUrl) ?? pkg.externalPrUrl, externalSyncedAt: sql`now()` })
       .where(and(eq(investigationPackages.id, pkg.id), eq(investigationPackages.status, "dispatched")));
     if (state.terminal) {
-      await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_finished", actorType: "system", actorUserId: null, detail: { packageId: pkg.id, executed: true, outcome: state.status, prUrl: state.prUrl } });
+      await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_finished", actorType: "system", actorUserId: null, detail: { packageId: pkg.id, executed: true, outcome: cancelled ? "cancelled after the maximum duration" : state.status, prUrl: state.prUrl } });
     }
     updated += 1;
   }

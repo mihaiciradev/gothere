@@ -6,6 +6,7 @@ import {
   getRecommendation,
   markRecommendationDrafted,
   markRecommendationPublished,
+  waitlistedUserIds,
 } from "@/modules/analytics";
 import {
   createExperience,
@@ -15,6 +16,7 @@ import {
   listPublishedEvents,
   publishExperience,
 } from "@/modules/events";
+import { notifyWaitlistOfNewSession } from "@/modules/notifications";
 import { formatMinor } from "@/shared/money";
 import { AppError } from "@/shared/errors";
 import { incidentDispatchInvestigation, incidentGeneratePackage, incidentReadReport } from "./engineering";
@@ -290,8 +292,17 @@ const experiencePublish = define({
     const { actor, organizationId } = requireTenant(ctx);
     return ctx.db.transaction(async (tx) => {
       const published = await publishExperience(tx, actor, p.experienceId, { organizationId, audit: ctx.audit });
-      await markRecommendationPublished(tx, p.experienceId);
-      return { experienceId: published.id, status: published.status, publishedAt: published.publishedAt };
+      const recommendation = await markRecommendationPublished(tx, p.experienceId);
+      // Closing the loop: people who asked for the sold-out session hear about the new one, in the same transaction.
+      const notified = recommendation
+        ? await notifyWaitlistOfNewSession(tx, {
+            experienceId: p.experienceId,
+            sourceInventoryItemId: recommendation.sourceInventoryItemId,
+            recommendationId: recommendation.id,
+            userIds: await waitlistedUserIds(tx, recommendation.sourceInventoryItemId),
+          })
+        : { notified: 0 };
+      return { experienceId: published.id, status: published.status, publishedAt: published.publishedAt, waitlistNotified: notified.notified };
     });
   },
   describe: (p: PublishParams) =>

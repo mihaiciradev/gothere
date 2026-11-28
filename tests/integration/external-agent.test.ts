@@ -16,6 +16,7 @@ const EXECUTOR = "cursor-cloud-agent";
 
 function fakeAgent(overrides: Partial<ExternalAgentPort> = {}) {
   const launches: { packageId: string; prompt: string }[] = [];
+  const cancels: string[] = [];
   const agent: ExternalAgentPort = {
     executor: EXECUTOR,
     async launch(input) {
@@ -25,9 +26,12 @@ function fakeAgent(overrides: Partial<ExternalAgentPort> = {}) {
     async runState() {
       return { status: "FINISHED", terminal: true, succeeded: true, prUrl: "https://github.com/example/repo/pull/1", branch: "cursor/fix" };
     },
+    async cancelRun(agentId) {
+      cancels.push(agentId);
+    },
     ...overrides,
   };
-  return { agent, launches };
+  return { agent, launches, cancels };
 }
 
 const saved = { ...process.env };
@@ -118,7 +122,41 @@ describe("prepared Cursor Cloud Agent integration (fake port, no credits)", () =
     const { packageId } = await approvedDispatch();
     const job = await runDispatchJob(packageId, agent);
     await db.delete(jobs).where(eq(jobs.id, job.id));
-    expect(await pkgRow(packageId)).toMatchObject({ status: "failed", executor: EXECUTOR, externalRef: null });
+    expect(await pkgRow(packageId)).toMatchObject({ status: "failed", executor: EXECUTOR, externalRef: null, externalStatus: "REFUSED", externalStartedAt: null });
+  });
+
+  it("concurrent approved dispatches can never exceed the monthly ceiling", async () => {
+    await enable(1);
+    const { agent, launches } = fakeAgent();
+    const a = await approvedDispatch();
+    const b = await approvedDispatch();
+    const jobsFor = await Promise.all([a.packageId, b.packageId].map(async (id) => (await db.select().from(jobs).where(eq(jobs.dedupeKey, `${DISPATCH_INVESTIGATION_JOB}:${id}`)))[0]!));
+    const handlers = jobHandlers(db, "unused-webhook-secret-unused-webhook-secret", agent);
+    await Promise.all(jobsFor.map((job) => handlers[DISPATCH_INVESTIGATION_JOB]!({ packageId: job.payload.packageId }, { db, jobId: job.id, attempt: 1 })));
+    for (const job of jobsFor) await db.delete(jobs).where(eq(jobs.id, job.id));
+
+    expect(launches).toHaveLength(1);
+    const statuses = [(await pkgRow(a.packageId)).externalStatus, (await pkgRow(b.packageId)).externalStatus].sort();
+    expect(statuses).toEqual(["CREATING", "LIMIT_REACHED"]);
+  });
+
+  it("cancels a run that is still active after the maximum duration", async () => {
+    await enable(1);
+    const { agent, cancels } = fakeAgent({
+      async runState() {
+        return { status: "RUNNING", terminal: false, succeeded: false, prUrl: null, branch: null };
+      },
+    });
+    const { packageId, incidentId } = await approvedDispatch();
+    const job = await runDispatchJob(packageId, agent);
+    await db.delete(jobs).where(eq(jobs.id, job.id));
+    await db.update(investigationPackages).set({ externalSyncedAt: sql`now() - interval '5 minutes'`, externalStartedAt: sql`now() - interval '90 minutes'` }).where(eq(investigationPackages.id, packageId));
+
+    await syncExternalInvestigations(db, agent, { maxRunMinutes: 60 });
+    expect(cancels).toEqual([`bc-${packageId}`]);
+    expect(await pkgRow(packageId)).toMatchObject({ status: "failed", externalStatus: "CANCELLED_MAX_DURATION" });
+    const finished = await db.select().from(incidentTimeline).where(and(eq(incidentTimeline.incidentId, incidentId), eq(incidentTimeline.kind, "investigation_finished")));
+    expect(finished).toHaveLength(1);
   });
 
   it("with the integration off, an approved dispatch still fails as not executed", async () => {

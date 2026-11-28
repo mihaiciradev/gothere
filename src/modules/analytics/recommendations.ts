@@ -243,11 +243,14 @@ export async function markRecommendationDrafted(db: DbExecutor, recommendationId
   if (updated.length === 0) throw new AppError("CONFLICT", "This recommendation already has a draft.");
 }
 
+/** Marks the recommendation behind a just-published experience; returns it (null for experiences made by hand). */
 export async function markRecommendationPublished(db: DbExecutor, experienceId: string) {
-  await db
+  const [row] = await db
     .update(commercialRecommendations)
     .set({ status: "published" })
-    .where(and(eq(commercialRecommendations.experienceId, experienceId), eq(commercialRecommendations.status, "drafted")));
+    .where(and(eq(commercialRecommendations.experienceId, experienceId), eq(commercialRecommendations.status, "drafted")))
+    .returning({ id: commercialRecommendations.id, sourceInventoryItemId: commercialRecommendations.sourceInventoryItemId });
+  return row ?? null;
 }
 
 export async function dismissRecommendation(db: DbExecutor, actor: Actor, recommendationId: string) {
@@ -256,13 +259,30 @@ export async function dismissRecommendation(db: DbExecutor, actor: Actor, recomm
   await db.update(commercialRecommendations).set({ status: "dismissed" }).where(eq(commercialRecommendations.id, recommendationId));
 }
 
-export type RecommendationOutcome = { experienceId: string; publishedAt: Date | null; tickets: number; grossMinor: number; orders: number; capacity: number; sold: number };
+export type RecommendationOutcome = {
+  experienceId: string;
+  publishedAt: Date | null;
+  tickets: number;
+  grossMinor: number;
+  orders: number;
+  capacity: number;
+  sold: number;
+  /** Waitlisted attendees told in-app that the new session is on sale, and how many of them bought it (live orders). */
+  notified: number;
+  notifiedBuyers: number;
+};
 
 /** Actual results of experiences created from recommendations: live confirmed orders only, never estimates. */
 export async function recommendationOutcomes(db: DbExecutor, experienceIds: string[]): Promise<Map<string, RecommendationOutcome>> {
   if (experienceIds.length === 0) return new Map();
-  const result = await db.execute<{ experience_id: string; published_at: Date | null; tickets: number; gross_minor: number; orders: number; capacity: number; sold: number }>(sql`
+  const result = await db.execute<{ experience_id: string; published_at: Date | null; tickets: number; gross_minor: number; orders: number; capacity: number; sold: number; notified: number; notified_buyers: number }>(sql`
     SELECT ex.id AS experience_id, ex.published_at,
+      (SELECT count(*)::int FROM notifications n WHERE n.experience_id = ex.id) AS notified,
+      (SELECT count(DISTINCT o2.user_id)::int FROM notifications n
+         JOIN orders o2 ON o2.user_id = n.user_id AND o2.status = 'confirmed' AND o2.origin = 'live'
+         JOIN reservation_items ri2 ON ri2.reservation_id = o2.reservation_id
+         JOIN inventory_items ii2 ON ii2.id = ri2.inventory_item_id AND ii2.experience_id = ex.id
+       WHERE n.experience_id = ex.id) AS notified_buyers,
       coalesce(sum(ri.quantity) FILTER (WHERE o.id IS NOT NULL), 0)::int AS tickets,
       coalesce(sum(ri.quantity * ri.unit_price_minor) FILTER (WHERE o.id IS NOT NULL), 0)::int AS gross_minor,
       count(DISTINCT o.id)::int AS orders,
@@ -276,7 +296,7 @@ export async function recommendationOutcomes(db: DbExecutor, experienceIds: stri
   return new Map(
     result.rows.map((r) => [
       r.experience_id,
-      { experienceId: r.experience_id, publishedAt: asDate(r.published_at), tickets: r.tickets, grossMinor: r.gross_minor, orders: r.orders, capacity: r.capacity, sold: r.sold },
+      { experienceId: r.experience_id, publishedAt: asDate(r.published_at), tickets: r.tickets, grossMinor: r.gross_minor, orders: r.orders, capacity: r.capacity, sold: r.sold, notified: r.notified, notifiedBuyers: r.notified_buyers },
     ]),
   );
 }

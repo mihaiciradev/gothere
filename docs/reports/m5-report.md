@@ -43,7 +43,7 @@ screenshots [`m5/`](m5/).
 
 | Priority | Gap | Demo value | Effort |
 | --- | --- | --- | --- |
-| 1 | Notify waitlisted people when the AI-proposed second session is published (in-app inbox; no email provider) | High: closes the loop for attendees, not only organizers | S–M |
+| ~~1~~ ✅ | **Done after conditional approval (§12.1):** notify waitlisted people when the AI-proposed second session is published (in-app inbox; no email provider) | High: closes the loop for attendees, not only organizers | S–M |
 | 2 | Organizer UI for event, inventory, programme and guide editing (API-only today; programme/guide seed-only) | Medium-high | M |
 | 3 | Entry check-in (organizer scans QR, ticket → `checked_in`; the Living Ticket would show it) | Medium | M |
 | 4 | Alert channel for P0/P1 incidents (R-27) | Medium for operations, low on stage | S (needs a free channel decision) |
@@ -139,11 +139,11 @@ production capacity: no CDN, no network latency, client and server on one machin
 | Gate | Result |
 | --- | --- |
 | typecheck, lint, boundaries (225 modules, 0 violations), `drizzle-kit check` (no drift) | Pass |
-| Vitest unit | **61 / 61** |
-| Vitest integration (real PostgreSQL) | **163 / 163** (18 files) |
+| Vitest unit | **63 / 63** |
+| Vitest integration (real PostgreSQL) | **172 / 172** (19 files) |
 | Seed twice | Pass (idempotent) |
 | Build | Pass |
-| Playwright e2e (desktop + mobile, axe WCAG 2.1 AA, CI mode, production build) | **56 passed**, 16 skipped by design, 0 failed (after fixing two test issues, §10) |
+| Playwright e2e (desktop + mobile, axe WCAG 2.1 AA, CI mode, production build) | **56 passed**, 16 skipped by design, 0 failed (the organizer journey now includes the attendee notification) |
 | `pnpm audit --prod --audit-level high` | Pass (1 moderate advisory, no high/critical) |
 | Load and concurrency | §5 |
 
@@ -210,7 +210,8 @@ from the e2e journeys with axe):
   Living Ticket, organizer loop and permissions, Control Center admin and reviewer, accessibility, local-only checks,
   pre-recording reset).
 - **Sunset Sessions on Neon is kept unchanged, as you decided**: recommendation published, AI-created second session
-  live (0 tickets), your earlier test order. It will be reset immediately before recording the final video.
+  live (**0 tickets sold**). It will be reset immediately before recording the final video. (Earlier drafts of this report
+  said "1 live order" as if it belonged to the scenario; see §12.2.)
 - **Reset command — documented, safe, repeatable** ([operations.md § Demo reset](../operations.md#demo-reset)):
   - `pnpm demo:reset --env-file=.env.neon` is a **dry run** (read-only): today it reports it would archive the
     published recommendation and *Sunset Sessions on the Pier · Second session* (0 tickets, 0 pending approvals).
@@ -242,7 +243,7 @@ from the e2e journeys with axe):
   is correct but slow at the head of the queue (p95 2.7 s for 300 simultaneous buyers); no waiting room (out of scope).
 - **Living Ticket**: no push notifications, no programme-change feed, no organizer editor for programme and guide
   (seeded), no check-in; the QR code is display-only.
-- **Waitlist** still sends nothing (no email provider); it feeds demand intelligence only.
+- **Notifications** are in-app only (no email or push): people learn about a new session the next time they open the app.
 - **Reviewers** see the same operational data as admins (sanitized; fictional on the preview).
 - **Detection** remains pull-based without an alert channel (R-27); browser errors are not collected.
 - Payment **failure scenarios** are off on the deployed preview (simulator default); they are demonstrated locally.
@@ -272,13 +273,12 @@ from the e2e journeys with axe):
 
 **Decisions**
 
-4. **Cursor Cloud Agent trial**: authorize or not. If yes: create a repository-scoped Cursor API key, set
-   `EXTERNAL_AGENT=cursor`, `CURSOR_API_KEY` (Sensitive), `CURSOR_REPOSITORY_URL`, optionally
-   `EXTERNAL_AGENT_MONTHLY_RUN_LIMIT` (default 1) on Vercel Production and redeploy; each run still needs a person's
-   approval in the Control Center ([operations.md](../operations.md#external-coding-agent-cursor-cloud-agents-prepared-off)).
+4. **Cursor Cloud Agent trial**: authorize or not — see §12.3 for what was verified and the prerequisites (Cursor
+   GitHub App on this repository only, branch protection on `main`, a Cursor spend limit, optionally a pinned model).
+   Correction: a Cursor API key **cannot** be scoped to one repository; isolation is enforced on GitHub.
 5. **Payment failure scenarios on the deployed preview**: keep off (default) or set `PAYMENT_SIMULATOR_SCENARIOS=enabled`.
 6. **Gate removal**: keep the site gated (as instructed) until you sign off; then `SITE_ACCESS=open`.
-7. Which gap to build next (§1): I recommend the waitlist notification (highest demonstration value).
+7. ~~Which gap to build next~~ — done: in-app waitlist notifications (§12.1). No further features are planned.
 
 Already decided (recorded): single human approval for HIGH actions; existing imagery kept; no public admin
 credentials; no paid infrastructure; runtime AI ≤ US$0.20/month; Sunset Sessions on Neon kept until the recording;
@@ -288,3 +288,58 @@ no Cursor credits until you authorize them.
 
 8. Share reviewer credentials privately; afterwards rotate: `pnpm platform:provision --env-file=.env.neon --role=reviewer --rotate`
    (or `--revoke`), and set a new gate password if it was shared widely.
+
+## 12. Final pass after conditional approval (2026-11-28)
+
+### 12.1 In-app waitlist notifications — the loop is closed
+
+attendee demand (*Notify me* on a sold-out session) → unmet-demand analysis → AI-proposed second session → human
+approval → on sale → **the attendees who asked are told in their Inbox** → their purchases are attributed.
+
+- When an approved publication of an **AI-proposed** experience executes, every signed-in person on the waitlist for
+  its source session gets one notification, **in the same transaction** (never a published session with an untold
+  waitlist, never a notice for a session that did not publish). Unique per person and session; audit record
+  `notifications.waitlist_new_session`. No email provider, no job, no external service ([ADR-0016](../adr/0016-waitlist-notifications.md)).
+- Text is written by the server from stored facts (source session, new time in event time, place, price, places, "places
+  are not held for you"); links are app-relative (database check). No AI involved.
+- Attendee: header **Inbox** with an unread count, `/notifications`, *See the new session*, *Mark all as read*.
+  Organizer: the approval confirmation says how many were told; the recommendation outcome shows **Waitlist told
+  in-app** and how many of them bought.
+- Privacy notice corrected: it said waitlist requests were stored only as a one-way hash, but the account was already
+  kept for waitlist requests (and is now used to notify). Organizers still see counts only.
+- Demo: Maya presses *Notify me* on *Sunset Sessions · Saturday* before the approval; she stays on the list across
+  resets, so every recorded run notifies her again ([demo.md §3–4](../demo.md), [manual tests §4b, §9](../manual-testing.md)).
+- Tests: 7 integration tests (once per person, never twice, own rows only, outcome counts, hand-made experiences notify
+  nobody, repeatable with the reset, app-relative links), e2e organizer journey extended to the attendee's inbox
+  (desktop + mobile, axe). Screenshots: [`m5/desktop-attendee-notification.jpg`](m5/desktop-attendee-notification.jpg),
+  [`m5/desktop-organizer-outcome.jpg`](m5/desktop-organizer-outcome.jpg).
+
+### 12.2 The Sunset Sessions "live order" — clarified
+
+Read-only query on Neon: the deployment's only live order (2026-11-28 15:57:53 UTC, €226, 4 tickets) was **2 × Chef's
+Table · Friday and 2 × Sunrise Yoga · Sunday**, placed about 2½ minutes **before** the second session was published
+(16:00:21 UTC). The AI-created *Sunset Sessions on the Pier · Second session* has **0 sold, 0 reserved** of 150, so its
+outcome correctly shows €0. My earlier report wrongly presented that order as part of the scenario; the data and
+the attribution were right, the sentence was not. There are no live waitlist requests on Neon (the Sunset demand is
+seeded and anonymous), so nobody would have been notified by that earlier publication.
+
+### 12.3 Cursor adapter — verified before a live trial (still no call, no credits)
+
+Checked against Cursor's published OpenAPI document and the v1 endpoints page (details: [ADR-0014 addendum](../adr/0014-reviewer-role-and-external-agent-adapter.md#addendum--contract-verification-before-a-live-trial-2026-11-28)).
+
+| Area | Result |
+| --- | --- |
+| **API compatibility** | Every request field matches the schema (`agentId` pattern `^bc-<uuid>$`, `prompt.text`, `repos[{url, startingRef}]`, `workOnCurrentBranch`, `autoCreatePR`, `mode`); run statuses and `git.branches[].prUrl` as implemented. Fixed: 401 error shape; adoption only on `409 agent_id_conflict` (other 409s such as `agent_archived` are now permanent errors) |
+| **Cost controls** | Monthly run ceiling (default 1), now **race-free** (slot reserved under an advisory lock before the network call; tested with two simultaneous approvals → exactly one launch); new **maximum run duration** (default 60 min, Cursor documents none: longer runs are cancelled); optional pinned model (`CURSOR_MODEL`); per-run human approval. Cursor bills plan usage at the model's rate and asks for a spend limit — set one in the Cursor dashboard before enabling |
+| **Repository isolation** | The app sends exactly one repository and asks for a new `cursor/…` branch plus a pull request. **A Cursor key cannot be restricted to one repository**, and Cursor does not document whether an agent could push to the default branch → enforce on GitHub: Cursor GitHub App installed on this repository only; `main` protected (PR + review, no direct/force pushes) |
+| **Retry guarantees** | Job retried at most 3 times with backoff on transient errors (timeouts, 5xx, 429), always with the same agent id → a retry after a lost response adopts the existing run instead of paying twice (tested); permanent errors fail the package and release the slot (tested); a recorded run is polled every ≥ 2 min, at most 5 per pass |
+
+Live trial checklist (needs your approval): Cursor plan with Cloud Agents + spend limit; GitHub App scoped to
+`mihaiciradev/gothere`; branch protection on `main`; Vercel Production (Sensitive): `EXTERNAL_AGENT=cursor`,
+`CURSOR_API_KEY`, `CURSOR_REPOSITORY_URL=https://github.com/mihaiciradev/gothere`, optionally `CURSOR_MODEL`,
+`EXTERNAL_AGENT_MONTHLY_RUN_LIMIT=1`, `EXTERNAL_AGENT_MAX_RUN_MINUTES=30`; redeploy; then one simulated incident →
+package → request → approve; the next maintenance pass (cron, or `/api/operations/run`) launches it.
+
+### 12.4 Unchanged, as instructed
+Payment failure controls stay disabled on the deployment; the site stays gated; Sunset Sessions on Neon stays as it
+is until the recording; no Cursor execution, no paid services, no other features.

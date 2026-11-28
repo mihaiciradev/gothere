@@ -9,9 +9,9 @@
 
 export type ExternalAgentStatus =
   | { configured: false; reason: string }
-  | { configured: true; executor: string; monthlyRunLimit: number };
+  | { configured: true; executor: string; monthlyRunLimit: number; maxRunMinutes: number };
 
-/** Reads EXTERNAL_AGENT, CURSOR_API_KEY, CURSOR_REPOSITORY_URL, CURSOR_STARTING_REF, EXTERNAL_AGENT_MONTHLY_RUN_LIMIT. */
+/** Reads EXTERNAL_AGENT, CURSOR_API_KEY, CURSOR_REPOSITORY_URL, CURSOR_STARTING_REF, CURSOR_MODEL, EXTERNAL_AGENT_MONTHLY_RUN_LIMIT, EXTERNAL_AGENT_MAX_RUN_MINUTES. */
 export type ExternalAgentEnv = Readonly<Record<string, string | undefined>>;
 
 export const CURSOR_EXECUTOR = "cursor-cloud-agent";
@@ -25,7 +25,13 @@ export function externalAgentStatus(env: ExternalAgentEnv = process.env): Extern
     return { configured: false, reason: "EXTERNAL_AGENT=cursor is set but CURSOR_API_KEY or CURSOR_REPOSITORY_URL is missing. Nothing was executed." };
   }
   const limit = Number(env.EXTERNAL_AGENT_MONTHLY_RUN_LIMIT ?? "1");
-  return { configured: true, executor: CURSOR_EXECUTOR, monthlyRunLimit: Number.isInteger(limit) && limit >= 0 && limit <= 20 ? limit : 1 };
+  const minutes = Number(env.EXTERNAL_AGENT_MAX_RUN_MINUTES ?? "60");
+  return {
+    configured: true,
+    executor: CURSOR_EXECUTOR,
+    monthlyRunLimit: Number.isInteger(limit) && limit >= 0 && limit <= 20 ? limit : 1,
+    maxRunMinutes: Number.isInteger(minutes) && minutes >= 5 && minutes <= 480 ? minutes : 60,
+  };
 }
 
 export type LaunchInput = {
@@ -56,9 +62,13 @@ export class ExternalAgentError extends Error {
     this.name = "ExternalAgentError";
   }
 
-  /** 4xx other than 408/409/429 will not succeed on retry (bad key, bad repository, invalid request). */
+  /**
+   * Will not succeed on retry: 4xx except 408 (timeout), 429 (rate limit) and 409 agent_id_conflict (handled by
+   * adopting the existing agent). Other 409s (agent_archived, agent_busy, …) are permanent for a launch.
+   */
   get permanent(): boolean {
-    return this.status >= 400 && this.status < 500 && ![408, 409, 429].includes(this.status);
+    if (this.status === 409) return this.code !== "agent_id_conflict";
+    return this.status >= 400 && this.status < 500 && ![408, 429].includes(this.status);
   }
 }
 
@@ -66,6 +76,8 @@ export type ExternalAgentClient = {
   executor: string;
   launch(input: LaunchInput): Promise<LaunchResult>;
   runState(agentId: string, runId: string): Promise<RunState>;
+  /** Stops a run (terminal, not resumable). Used when a run exceeds the configured maximum duration. */
+  cancelRun(agentId: string, runId: string): Promise<void>;
 };
 
 const TERMINAL = new Set(["FINISHED", "ERROR", "CANCELLED", "EXPIRED"]);
@@ -80,6 +92,8 @@ export function createCursorClient(options: {
   baseUrl?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Pin a model id (from GET /v1/models); omitted → Cursor resolves user, then team, then system default. */
+  model?: string;
 }): ExternalAgentClient {
   const doFetch = options.fetch ?? fetch;
   const baseUrl = options.baseUrl ?? "https://api.cursor.com";
@@ -95,7 +109,8 @@ export function createCursorClient(options: {
     const text = await response.text();
     const json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
     if (!response.ok) {
-      const error = (json.error ?? {}) as { code?: string; message?: string };
+      // Errors are { error: { code, message } }; 401s are { code, message } at the top level.
+      const error = (json.error ?? json) as { code?: string; message?: string };
       // Never echo the request (it carries the key in a header, and the prompt); only the provider's error code.
       throw new ExternalAgentError(`Cursor API ${method} ${path.split("/").slice(0, 3).join("/")} failed: ${response.status} ${error.code ?? ""}`.trim(), response.status, error.code ?? null);
     }
@@ -117,11 +132,12 @@ export function createCursorClient(options: {
           workOnCurrentBranch: false,
           autoCreatePR: true,
           mode: "agent",
+          ...(options.model ? { model: { id: options.model } } : {}),
         });
         return { agentId: created.agent.id, runId: created.run?.id ?? created.agent.latestRunId ?? null, url: created.agent.url ?? null, alreadyExisted: false };
       } catch (error) {
         // Already launched by an earlier attempt of the same job: adopt it instead of starting another paid run.
-        if (error instanceof ExternalAgentError && error.status === 409) {
+        if (error instanceof ExternalAgentError && error.status === 409 && error.code === "agent_id_conflict") {
           const agent = await call<Agent>("GET", `/v1/agents/${agentId}`);
           return { agentId: agent.id, runId: agent.latestRunId ?? null, url: agent.url ?? null, alreadyExisted: true };
         }
@@ -139,6 +155,15 @@ export function createCursorClient(options: {
         branch: branch?.branch ?? null,
       };
     },
+    async cancelRun(agentId, runId) {
+      try {
+        await call("POST", `/v1/agents/${agentId}/runs/${runId}/cancel`, {});
+      } catch (error) {
+        // Already terminal: nothing left to stop.
+        if (error instanceof ExternalAgentError && error.code === "run_not_cancellable") return;
+        throw error;
+      }
+    },
   };
 }
 
@@ -146,5 +171,5 @@ export function createCursorClient(options: {
 export function externalAgentClient(env: ExternalAgentEnv = process.env): ExternalAgentClient | null {
   const status = externalAgentStatus(env);
   if (!status.configured) return null;
-  return createCursorClient({ apiKey: env.CURSOR_API_KEY!, repositoryUrl: env.CURSOR_REPOSITORY_URL!, startingRef: env.CURSOR_STARTING_REF });
+  return createCursorClient({ apiKey: env.CURSOR_API_KEY!, repositoryUrl: env.CURSOR_REPOSITORY_URL!, startingRef: env.CURSOR_STARTING_REF, model: env.CURSOR_MODEL || undefined });
 }

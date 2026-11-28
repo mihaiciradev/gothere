@@ -54,6 +54,10 @@ const serverEnvSchema = z.object({
   CURSOR_STARTING_REF: unsetIfEmpty(z.string().regex(/^[A-Za-z0-9._/-]+$/, "must be a branch name or commit SHA").optional()),
   /** Hard ceiling on external runs per calendar month (UTC), checked at approval and again before launch. */
   EXTERNAL_AGENT_MONTHLY_RUN_LIMIT: unsetIfEmpty(z.coerce.number().int().min(0).max(20).optional()),
+  /** Runs still active after this many minutes are cancelled by the maintenance pass (default 60, 5–480). */
+  EXTERNAL_AGENT_MAX_RUN_MINUTES: unsetIfEmpty(z.coerce.number().int().min(5).max(480).optional()),
+  /** Pin the agent model (an id from Cursor GET /v1/models); unset → Cursor's user/team/system default. */
+  CURSOR_MODEL: unsetIfEmpty(z.string().regex(/^[A-Za-z0-9._:-]+$/).optional()),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

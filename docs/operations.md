@@ -212,15 +212,27 @@ When `PLATFORM_ADMIN_PASSWORD` / `PLATFORM_REVIEWER_PASSWORD` is empty, a random
 
 Enabling spends Cursor credits and needs the CTO's explicit authorization. To enable on a deployment:
 
-1. Cursor Dashboard → API Keys → create a key for a service account with access to the repository only.
+0. Prerequisites (repository isolation is enforced on GitHub, not by the key — a Cursor API key cannot be limited to
+   one repository): install the **Cursor GitHub App on this repository only**; protect `main` (pull request and review
+   required, no direct or force pushes); a Cursor plan that includes Cloud Agents (Premium/Teams/Enterprise) with a
+   **spend limit** set in the Cursor dashboard.
+1. Cursor Dashboard → API Keys → create a key (a service account if available).
 2. On Vercel (Production, Sensitive): `EXTERNAL_AGENT=cursor`, `CURSOR_API_KEY`, `CURSOR_REPOSITORY_URL`
    (`https://github.com/<owner>/<repo>`), optionally `CURSOR_STARTING_REF` (default `main`) and
-   `EXTERNAL_AGENT_MONTHLY_RUN_LIMIT` (default 1). Redeploy.
+   `EXTERNAL_AGENT_MONTHLY_RUN_LIMIT` (default 1), `EXTERNAL_AGENT_MAX_RUN_MINUTES` (default 60; longer runs are
+   cancelled) and `CURSOR_MODEL` (pin a model id from Cursor's `GET /v1/models`; otherwise Cursor's default). Redeploy.
 3. In the Control Center, an admin requests an external investigation for a package and a person approves it. The
    approval queues `investigation.dispatch`; the next maintenance pass (cron or `/api/operations/run`) starts the run;
    later passes record the outcome and the pull request link. Merge stays a human decision.
 
 To disable: set `EXTERNAL_AGENT=off` (queued dispatches then record "failed, not configured").
+
+## Waitlist notifications (in-app)
+
+When an AI-proposed experience is published (approval executed), every signed-in person on the waitlist for the
+recommendation's sold-out source session gets one in-app notification, in the same transaction (ADR-0016). No email,
+no job, no external service. Attendees: header *Inbox* and `/notifications`. Organizers: *Waitlist told in-app* in the
+recommendation outcome and in the approval confirmation. Audit: `notifications.waitlist_new_session`.
 
 ## Demo reset
 

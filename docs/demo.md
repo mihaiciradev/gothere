@@ -44,8 +44,9 @@ channel. Rotate afterwards: a new gate password in Vercel, `pnpm platform:provis
 3. **Concierge (AI, signed-in only).** Sign in as Maya, then on the home page ask e.g. *"sunset by the sea under €40"*.
    Picks come only from real events with live availability; without AI (budget exhausted or off) a plain search
    answers. Runtime AI is capped at US$0.20/month.
-4. **Sold-out demand.** `/events/halcyon-shore-2027` → *Sunset Sessions on the Pier* is **Sold out** → *Join the
-   waitlist*. That signal feeds the organizer's intelligence.
+4. **Sold-out demand.** `/events/halcyon-shore-2027` → tickets → *Sunset Sessions · Saturday* is **Sold out** →
+   *Notify me* ("You're on the list · we'll tell you in your Inbox"). That signal feeds the organizer's intelligence
+   and, signed in, makes Maya a recipient when a new session opens. **Do this before step 4.4 below.**
 5. **Resilient checkout.** Pick *3-Day General Admission* → *Reserve* (a 10-minute hold with a visible timer) →
    *Pay*. On the deployed preview the simulator always succeeds (failure scenarios are a local demo, see §6).
 6. **Living ticket.** *My tickets* → open the pass:
@@ -70,9 +71,13 @@ Sign in as Irina → `/organizer`.
    publication. HIGH-risk publication cannot run without a person.
 4. **Approvals** (`/organizer/approvals`): *You are approving* shows the exact parameters (title, local start time,
    places, price) and their hash → *Approve and publish*. It executes exactly once.
-5. The second session is now on `/events/halcyon-shore-2027`. Buy one as Maya; back in Intelligence the
-   recommendation shows **Actual sales since publishing** (live confirmed orders only), separate from the estimate.
-6. Permissions: sign in as **Radu** (analyst): sees the analysis, cannot draft or approve. **Sam** (Northlight) cannot
+   The confirmation says how many waitlisted attendees were told in their inbox.
+5. **Back to the attendee.** In Maya's window the header shows **Inbox 1**. `/notifications`: *New session on sale:
+   Sunset Sessions on the Pier · Second session* with the new time, place, price and places → *See the new session*
+   opens it on the event page. Buy one as Maya.
+6. Back in Intelligence the recommendation shows **Actual sales since publishing** (live confirmed orders only),
+   separate from the estimate, and **Waitlist told in-app** (people told, and how many of them bought).
+7. Permissions: sign in as **Radu** (analyst): sees the analysis, cannot draft or approve. **Sam** (Northlight) cannot
    see any Tidal Assembly data.
 
 ## 5. Control Center (pillar 06)

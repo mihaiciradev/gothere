@@ -1,0 +1,1 @@
+ALTER TABLE "investigation_packages" ADD COLUMN "external_started_at" timestamp with time zone;

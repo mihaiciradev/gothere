@@ -47,7 +47,7 @@ async function organizerFixture(page: Page, baseURL: string) {
       [org!.id, event!.id, item!.id, `e2e-${suffix}-${i}`],
     );
   }
-  return { id: event!.id, slug: event!.slug, title: `E2E Festival ${suffix}` };
+  return { id: event!.id, slug: event!.slug, title: `E2E Festival ${suffix}`, soldOutItemId: item!.id };
 }
 
 async function audit(page: Page) {
@@ -69,9 +69,15 @@ test.afterEach(async () => {
 });
 
 test.describe("organizer intelligence", () => {
-  test("unmet demand becomes an approved, purchasable second session", async ({ page, baseURL }, info) => {
-    test.setTimeout(90_000);
+  test("unmet demand becomes an approved, purchasable second session, and the waitlist hears about it", async ({ page, browser, baseURL }, info) => {
+    test.setTimeout(120_000);
     const fixture = await organizerFixture(page, baseURL!);
+    // A signed-in attendee in another browser joined the waitlist for the sold-out session.
+    const attendeeContext = await browser.newContext({ baseURL });
+    const attendee = await attendeeContext.newPage();
+    await signUp(attendee, baseURL!, "Waitlisted E2E");
+    const joined = await attendee.request.post("/api/demand/waitlist", { headers: { origin: baseURL! }, data: { inventoryItemId: fixture.soldOutItemId } });
+    expect(joined.ok(), await joined.text()).toBe(true);
     // Keep the fixture out of the public catalogue once the test is done (published → completed is a legal transition).
     test.info().attach("event", { body: fixture.slug });
     cleanup.push(fixture.id);
@@ -112,7 +118,24 @@ test.describe("organizer intelligence", () => {
 
     await request.getByRole("button", { name: "Approve and publish" }).click();
     await expect(page.getByText("Approved and executed. The experience is on sale.")).toBeVisible();
+    await expect(page.getByText(/1 waitlisted attendee was told in their inbox./)).toBeVisible();
     await shot(page, info, "organizer-approved");
+
+    // Back to the attendee: an in-app notification with the new session, which leads to it.
+    await attendee.goto("/notifications");
+    const note = attendee.locator("article", { hasText: "New session on sale: Pier Sunset · Second session" });
+    await expect(note).toBeVisible();
+    await expect(note.getByText(/You joined the waitlist for Pier Sunset · Friday/)).toBeVisible();
+    await expect(attendee.locator("#main").getByText("1 unread", { exact: true })).toBeVisible();
+    // The header badge (inside the closed menu on mobile).
+    if (info.project.name === "desktop") await expect(attendee.getByRole("link", { name: "Inbox 1 unread" })).toBeVisible();
+    await audit(attendee);
+    await shot(attendee, info, "attendee-notification");
+    await note.getByRole("link", { name: /See the new session/ }).click();
+    await expect(attendee).toHaveURL(new RegExp(`/events/${fixture.slug}#experience-`));
+    await attendee.goto("/notifications");
+    await expect(attendee.getByText("All caught up.")).toBeVisible();
+    await attendeeContext.close();
 
     event = (await (await page.request.get(`/api/events/${fixture.slug}`)).json()).data;
     const second = event.experiences.find((x: { title: string }) => x.title === "Pier Sunset · Second session");
@@ -120,6 +143,7 @@ test.describe("organizer intelligence", () => {
 
     await page.goto("/organizer/intelligence");
     await expect(page.getByText("Actual sales since publishing")).toBeVisible();
+    await expect(page.getByText("Waitlist told in-app")).toBeVisible();
     await shot(page, info, "organizer-outcome");
   });
 

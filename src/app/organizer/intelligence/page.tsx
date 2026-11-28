@@ -236,7 +236,7 @@ function RecommendationCard({
 function Outcome({ outcome, rec }: { outcome: RecommendationOutcome; rec: Recommendation }) {
   const low = rec.assumptions.scenarios[0]!;
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div>
         <p className="label text-graphite-500">Actual sales since publishing</p>
         <p className="mt-1 font-display text-2xl font-semibold tabular">{formatPrice(outcome.grossMinor, rec.proposal.currency)}</p>
@@ -253,6 +253,13 @@ function Outcome({ outcome, rec }: { outcome: RecommendationOutcome; rec: Recomm
         <p className="label text-graphite-500">Against the low estimate</p>
         <p className="mt-1 font-display text-2xl font-semibold tabular">{low.grossMinor > 0 ? `${Math.round((outcome.grossMinor / low.grossMinor) * 100)}%` : "—"}</p>
         <p className="text-xs text-graphite-500">of {formatPrice(low.grossMinor, rec.proposal.currency)} at {low.conversionPercent}% conversion</p>
+      </div>
+      <div>
+        <p className="label text-graphite-500">Waitlist told in-app</p>
+        <p className="mt-1 font-display text-2xl font-semibold tabular">{outcome.notified}</p>
+        <p className="text-xs text-graphite-500">
+          {outcome.notifiedBuyers} of them bought · signed-in waitlist only
+        </p>
       </div>
     </div>
   );

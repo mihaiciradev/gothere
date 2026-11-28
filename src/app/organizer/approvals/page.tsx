@@ -184,7 +184,14 @@ function Row({ term, value }: { term: string; value: string }) {
 function Outcome({ request: r }: { request: ActionRequestView }) {
   const copy =
     r.status === "executed"
-      ? { tone: "border-[#1f7a52] text-[#1f7a52]", title: "Approved and executed. The experience is on sale.", body: r.summary }
+      ? {
+          tone: "border-[#1f7a52] text-[#1f7a52]",
+          title: "Approved and executed. The experience is on sale.",
+          body:
+            typeof r.result?.waitlistNotified === "number"
+              ? `${r.summary} ${r.result.waitlistNotified === 1 ? "1 waitlisted attendee was" : `${r.result.waitlistNotified} waitlisted attendees were`} told in their inbox.`
+              : r.summary,
+        }
       : r.status === "rejected"
         ? { tone: "border-graphite-500 text-obsidian", title: "Rejected. Nothing was changed.", body: r.summary }
         : r.status === "failed"

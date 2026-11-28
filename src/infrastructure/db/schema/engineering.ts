@@ -119,6 +119,8 @@ export const investigationPackages = pgTable(
     externalStatus: text("external_status"),
     externalPrUrl: text("external_pr_url"),
     externalSyncedAt: timestamp("external_synced_at", { withTimezone: true }),
+    /** When the launch slot was taken (monthly ceiling) and the run started (maximum duration). */
+    externalStartedAt: timestamp("external_started_at", { withTimezone: true }),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

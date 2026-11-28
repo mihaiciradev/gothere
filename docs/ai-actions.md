@@ -35,7 +35,7 @@ type ActionDefinition<Input, Params, Output> = {
 | `analytics.read` | LOW | `analytics.read` | none | read-only |
 | `demand.analyze` | LOW | `recommendation.read` | none | one recommendation per sold-out session; re-run refreshes open ones |
 | `experience.create_draft` | MEDIUM | `experience.write` | none (private draft) | one draft per recommendation; repeat returns it |
-| `experience.publish` | HIGH | `experience.publish` | when initiated by an agent or automation | unique open request per parameters; executes once |
+| `experience.publish` | HIGH | `experience.publish` | when initiated by an agent or automation | unique open request per parameters; executes once; for an AI-proposed session it notifies the waitlist in the same transaction, once per person (ADR-0016) |
 | `incident.read_report` | LOW | platform admin | none | read-only |
 | `incident.generate_investigation_package` | MEDIUM | platform admin | none | a package from the last hour is reused |
 | `incident.dispatch_investigation` | HIGH | platform admin | **always** (people too; any severity) | bound to package id + content hash; executes once; with the Cursor adapter on it queues one durable launch job (monthly run ceiling); off by default → fails "not executed" (ADR-0014) |

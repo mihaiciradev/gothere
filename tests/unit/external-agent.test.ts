@@ -24,7 +24,7 @@ describe("external agent configuration", () => {
     expect(externalAgentClient({})).toBeNull();
     expect(
       externalAgentStatus({ EXTERNAL_AGENT: "cursor", CURSOR_API_KEY: "key_1234567890", CURSOR_REPOSITORY_URL: "https://github.com/o/r" }),
-    ).toEqual({ configured: true, executor: "cursor-cloud-agent", monthlyRunLimit: 1 });
+    ).toEqual({ configured: true, executor: "cursor-cloud-agent", monthlyRunLimit: 1, maxRunMinutes: 60 });
   });
 
   it("the monthly run limit defaults to 1 and is bounded", () => {
@@ -67,6 +67,30 @@ describe("Cursor Cloud Agents client (v1)", () => {
     const result = await client.launch({ packageId, name: "incident", prompt: "Investigate" });
     expect(result).toMatchObject({ runId: "run-7", alreadyExisted: true });
     expect(calls.map((c) => c.init.method)).toEqual(["POST", "GET"]);
+  });
+
+  it("adopts only on agent_id_conflict; other 409s (e.g. agent_archived) are permanent and never adopted", async () => {
+    const { impl, calls } = fakeFetch([{ status: 409, body: { error: { code: "agent_archived", message: "archived" } } }]);
+    const client = createCursorClient({ apiKey: "k_1234567890", repositoryUrl: "https://github.com/o/r", fetch: impl });
+    const error = await client.launch({ packageId, name: "n", prompt: "p" }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 409, code: "agent_archived", permanent: true });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("reads the top-level error shape of 401 responses, pins a model when configured, and cancels runs", async () => {
+    const { impl, calls } = fakeFetch([
+      { status: 401, body: { code: "unauthorized", message: "bad key" } },
+      { status: 201, body: { agent: { id: `bc-${packageId}`, url: "https://cursor.com/agents/x" }, run: { id: "run-1" } } },
+      { status: 200, body: { id: "run-1" } },
+      { status: 409, body: { error: { code: "run_not_cancellable", message: "done" } } },
+    ]);
+    const client = createCursorClient({ apiKey: "k_1234567890", repositoryUrl: "https://github.com/o/r", fetch: impl, model: "some-model" });
+    expect(await client.launch({ packageId, name: "n", prompt: "p" }).catch((e: unknown) => e)).toMatchObject({ status: 401, code: "unauthorized", permanent: true });
+    await client.launch({ packageId, name: "n", prompt: "p" });
+    expect(JSON.parse(String(calls[1]!.init.body)).model).toEqual({ id: "some-model" });
+    await client.cancelRun("bc-1", "run-1");
+    expect(calls[2]!.url).toBe("https://api.cursor.com/v1/agents/bc-1/runs/run-1/cancel");
+    await expect(client.cancelRun("bc-1", "run-1")).resolves.toBeUndefined(); // already terminal
   });
 
   it("maps run status and extracts the pull request", async () => {

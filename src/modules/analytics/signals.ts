@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DbExecutor } from "@/infrastructure/db/client";
 import { demandSignals, events, inventoryItems } from "@/infrastructure/db/schema";
@@ -68,6 +68,18 @@ export async function joinWaitlist(db: DbExecutor, actor: Actor, inventoryItemId
     .onConflictDoNothing()
     .returning({ id: demandSignals.id });
   return { joined: true, alreadyJoined: inserted.length === 0 };
+}
+
+/**
+ * Signed-in people on the waitlist for an item (live requests only; seeded and anonymous signals have no person).
+ * Used solely to tell them in-app that a new session is on sale, which is what they asked for by joining.
+ */
+export async function waitlistedUserIds(db: DbExecutor, inventoryItemId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ userId: demandSignals.userId })
+    .from(demandSignals)
+    .where(and(eq(demandSignals.kind, "waitlist_request"), eq(demandSignals.inventoryItemId, inventoryItemId), isNotNull(demandSignals.userId)));
+  return rows.map((r) => r.userId!);
 }
 
 export async function isOnWaitlist(db: DbExecutor, actor: Actor, inventoryItemIds: string[], deps: SignalDeps) {

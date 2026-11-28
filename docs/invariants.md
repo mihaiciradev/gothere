@@ -108,3 +108,13 @@ Status: ✅ enforced and tested · ⏳ planned (milestone).
 | LT-2 | Programme and guide rows belong to the event's tenant | Composite foreign keys (event id, organization id) | `living-ticket › programme and guide rows are pinned…` | ✅ |
 | LT-3 | Availability in the companion is the live, expiry-aware availability | Reuses `getPublishedEvent` (inventory availability) | `living-ticket › before the event…`, `› sold-out experiences…` | ✅ |
 | LT-4 | A preview instant only changes presentation, only inside the event window, and is labelled | `previewInstant` bounds; the companion writes nothing | `living-ticket › a preview instant inside the event window…` | ✅ |
+
+## Waitlist notifications (M5)
+
+| ID | Invariant | Enforcement | Test | Status |
+| --- | --- | --- | --- | --- |
+| NOT-1 | A waitlisted person is told exactly once per new AI-proposed session, atomically with its publication | Inserted in the publication transaction; unique (user, kind, experience) | `waitlist-notifications › tells each waitlisted attendee once…`, `› never notifies twice…` | ✅ |
+| NOT-2 | Only people who asked are told; experiences made by hand notify nobody | Recipients = live, signed-in waitlist requests for the recommendation's source session | `› tells each…` (bystander gets nothing), `› experiences created by hand notify nobody…` | ✅ |
+| NOT-3 | People see and change only their own notifications | Queries filtered by the session's user id | `› each attendee sees and changes only their own notifications` | ✅ |
+| NOT-4 | Notification links never leave the app | Check constraint: app-relative path only | `› links can only be app-relative paths` | ✅ |
+| NOT-5 | The demonstration stays repeatable | Reset archives; a new session gets new notifications; history kept | `› stays repeatable with the demo reset…` | ✅ |

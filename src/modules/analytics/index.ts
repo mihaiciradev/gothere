@@ -40,5 +40,6 @@ export {
   recordUnmatchedSearch,
   soldOutViewSchema,
   subjectKey,
+  waitlistedUserIds,
 } from "./signals";
 export { previewRecommendationScenario, resetRecommendationScenario } from "./demo-reset";

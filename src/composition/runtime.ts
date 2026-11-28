@@ -98,7 +98,8 @@ export async function runOperationsCycle(db: Database = getDb(), options: { jobL
     runDueJobs(db, jobHandlers(db, serverEnv().PAYMENT_WEBHOOK_SECRET), { limit: options.jobLimit ?? 25 }),
   );
   const agent = externalAgentPort();
-  if (agent) await stage("investigations.sync", () => syncExternalInvestigations(db, agent));
+  const agentStatus = externalAgentStatus();
+  if (agent && agentStatus.configured) await stage("investigations.sync", () => syncExternalInvestigations(db, agent, { maxRunMinutes: agentStatus.maxRunMinutes }));
   // Last: scan for conditions no request reports (counter drift, stuck provider successes, dead jobs).
   const anomalies = await stage("incidents.detect", () => detectAnomalies(db));
   return { expiredReservations, payments, jobs, anomalies, failedStages };

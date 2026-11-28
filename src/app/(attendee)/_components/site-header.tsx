@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { getDb } from "@/infrastructure/db/client";
+import { unreadNotificationCount } from "@/modules/notifications";
 import { currentActor } from "../_lib/session";
 import { HeaderShell } from "@/components/site/header-shell";
 import { SignOutButton } from "@/components/site/sign-out-button";
@@ -22,8 +24,21 @@ async function SessionArea({ variant }: { variant: "desktop" | "mobile" }) {
     );
   }
   const initial = actor.email.slice(0, 1).toUpperCase();
+  const unread = await unreadNotificationCount(getDb(), actor);
+  const inbox = (
+    <Link href="/notifications" className="label flex items-center gap-2 text-graphite-300 hover:text-offwhite">
+      Inbox
+      {unread > 0 && (
+        <span className="tabular bg-lime px-1.5 py-0.5 text-obsidian">
+          {unread}
+          <span className="sr-only"> unread</span>
+        </span>
+      )}
+    </Link>
+  );
   return variant === "desktop" ? (
     <div className="flex items-center gap-5">
+      {inbox}
       <span className="flex items-center gap-2 label text-graphite-300">
         <span aria-hidden className="grid size-7 place-items-center bg-offwhite font-sans text-xs font-semibold text-obsidian">{initial}</span>
         <span className="sr-only">Signed in as</span>
@@ -32,8 +47,9 @@ async function SessionArea({ variant }: { variant: "desktop" | "mobile" }) {
       <SignOutButton className="label text-graphite-300 hover:text-offwhite" />
     </div>
   ) : (
-    <div className="flex items-center justify-between border-t hairline pt-6">
-      <span className="truncate text-sm text-graphite-300">{actor.email}</span>
+    <div className="flex items-center justify-between gap-4 border-t hairline pt-6">
+      {inbox}
+      <span className="min-w-0 truncate text-sm text-graphite-300">{actor.email}</span>
       <SignOutButton className="label text-offwhite" />
     </div>
   );

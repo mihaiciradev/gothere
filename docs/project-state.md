@@ -41,7 +41,9 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
   monthly run ceiling, status sync with PR link.
 - Isolated load test (`pnpm load:test`): 300 buyers / 150 seats → exactly 150 sold, 0 oversold; ~45 orders/s per process.
 - Repeatable demo: `pnpm demo:reset` (dry run; `--confirm` to apply) archives a completed Sunset Sessions run without deleting anything; demo guide and manual testing instructions.
-- Quality: 224 Vitest tests (61 unit, 163 integration), Playwright desktop + mobile with axe.
+- In-app waitlist notifications when an AI-proposed session goes on sale (ADR-0016): the loop now returns to the attendee.
+- Cursor adapter verified against the published contract; race-free monthly ceiling, maximum run duration.
+- Quality: 235 Vitest tests (63 unit, 172 integration), Playwright desktop + mobile with axe (56 passed).
 
 ## Pre-M4 readiness (2026-11-28)
 
@@ -54,7 +56,7 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 
 - The external coding agent is prepared but off (no credits authorized); no investigation has actually run.
 - Detection is pull-based with no alert channel (R-27); browser errors are not collected.
-- Waitlist does not send notifications (no email provider).
+- Notifications are in-app only (no email or push).
 - Organizer screens cover intelligence and approvals; event, inventory, programme and guide editing are API/seed-only.
 - No email verification, password reset or social sign-in. QR codes are display-only (no check-in).
 - Imagery is hotlinked from Unsplash (R-17). CSP allows inline scripts (PPR, ADR-0011).
@@ -69,7 +71,7 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 
 ## Open decisions for the CTO
 
-- Whether to authorize a Cursor Cloud Agent trial (credits, repository-scoped key).
+- Whether to authorize a Cursor Cloud Agent trial (checklist in reports/m5-report.md §12.3; isolation via GitHub App scope and branch protection).
 - Sunset Sessions on Neon stays as is (CTO decision); reset immediately before the final recording: dry run, then `pnpm demo:reset --env-file=.env.neon --confirm`.
 - Whether to enable simulator failure scenarios on the deployed preview.
 - When to remove the access gate.

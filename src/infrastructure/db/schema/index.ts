@@ -7,3 +7,4 @@ export * from "./operations";
 export * from "./intelligence";
 export * from "./engineering";
 export * from "./companion";
+export * from "./notifications";

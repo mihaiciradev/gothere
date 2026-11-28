@@ -27,7 +27,7 @@ About 40 minutes. Nothing here moves money; every payment is simulated.
 | 2.1 | *Sign in* as `maya@attendee.gothere.test` (`SEED_DEMO_PASSWORD`) | Signed in; header shows her initial |
 | 2.2 | Home → concierge: type *sunset by the sea under €40* → *Ask* | Picks are real events with prices from the database (or a plain search if AI is off/over budget). No invented events |
 | 2.3 | *Discover* → filter *Festivals*; search *silent disco* | Filters narrow the list; the search shows no results (it is recorded as anonymous demand) |
-| 2.4 | Open *Halcyon Shore 2027* → *Programme · bookable experiences* | *Sunset Sessions on the Pier* shows **Sold out** with *Join the waitlist*; *Sunset Sessions on the Pier · Second session* is on sale (from your earlier run) |
+| 2.4 | Open *Halcyon Shore 2027* → *Programme · bookable experiences* | *Sunset Sessions on the Pier* shows **Sold out** (tickets panel: *Notify me*); *Sunset Sessions on the Pier · Second session* is on sale (from your earlier run) |
 | 2.5 | Tickets → *3-Day General Admission*, quantity 1 → *Reserve* | Checkout with a 10-minute timer and the exact total, no booking fee |
 | 2.6 | *Pay* | "Confirmed"; ticket code shown |
 | 2.7 | Back on the event: book *Backstage: From Sketch to Main Stage* (Producer Talk) and pay | Confirmed |
@@ -53,11 +53,27 @@ About 40 minutes. Nothing here moves money; every payment is simulated.
 | # | Step | Expected |
 | --- | --- | --- |
 | 4.1 | Sign in as `irina@tidal.gothere.test` → *Organizer* (`/organizer`) | Overview: live vs seeded revenue, tickets, opportunities, approvals, sell-through per event |
-| 4.2 | *Intelligence* | The Sunset Sessions recommendation shows status **published** with **Actual sales since publishing** (live confirmed orders only), separate from the estimate |
+| 4.2 | *Intelligence* | The Sunset Sessions recommendation shows status **published** with **Actual sales since publishing** €0 and 0 / 150 tickets (nobody has bought the second session yet; the one earlier live order on Neon was Chef's Table and Sunrise Yoga), and *Waitlist told in-app* 0 |
 | 4.3 | Open its evidence | Numbers match: sold-out session, distinct interested people, waitlist and sold-out views, live/seeded signals |
 | 4.4 | *Approvals* | History shows your approved publication with its parameters and hash; nothing pending |
 | 4.5 | Sign out; sign in as `radu@tidal.gothere.test` (analyst) | Sees overview and intelligence; **no** *Let the agent prepare it*, no approve buttons |
 | 4.6 | Sign out; sign in as `sam@northlight.gothere.test` | Only Northlight Live events; no Tidal Assembly data anywhere; pasting a Tidal event URL under `/organizer/events/...` shows not found / no access |
+
+## 4b. Waitlist notifications — closing the loop (windows A and O, local or after the reset in §9)
+
+On Neon the Sunset Sessions run is already complete, so a new notification there needs the pre-recording reset (§9).
+To test now, use the local database (`pnpm dev`), where the scenario is open:
+
+| # | Step | Expected |
+| --- | --- | --- |
+| 4b.1 | A (Maya): Halcyon Shore → *Sunset Sessions · Saturday* → *Notify me* | "You're on the list · we'll tell you in your Inbox"; header *Inbox* without a number |
+| 4b.2 | O (Irina): *Intelligence* → *Run demand analysis* → *Let the agent prepare it* → *Approvals* → *Approve and publish* | Banner ends "1 waitlisted attendee was told in their inbox." |
+| 4b.3 | A: reload any page | Header **Inbox 1** |
+| 4b.4 | A: *Inbox* | "New session on sale: Sunset Sessions on the Pier · Second session", the source session, time in event time, place, price, places, "Places are not held for you"; "1 unread" |
+| 4b.5 | *See the new session* | Event page at the new session; back in *Inbox*: "All caught up." |
+| 4b.6 | Sign in as Luca (never joined) → *Inbox* | "Nothing yet." |
+| 4b.7 | O: *Intelligence* after Maya buys one | *Waitlist told in-app* 1, "1 of them bought" |
+| 4b.8 | Approve the same request again / re-run | Impossible (executed once); Maya never gets a second notice for the same session |
 
 ## 5. Control Center — administrator (window C)
 
@@ -95,7 +111,7 @@ About 40 minutes. Nothing here moves money; every payment is simulated.
 | 8.1 | `pnpm db:up; pnpm db:migrate; pnpm db:seed; pnpm dev` → http://localhost:3005, checkout → *Payments · simulated provider* → *Decline*, then *Pay* again | First "Payment didn't go through", hold kept; retry confirms |
 | 8.2 | *Timeout* scenario, then `curl -X POST -H "Authorization: Bearer <CRON_SECRET from .env.local>" localhost:3005/api/operations/run` | Status "unknown", then the order is confirmed after the maintenance pass |
 | 8.3 | `pnpm build; pnpm load:test` | Ends with `oversold_items: 0`, `sold_counter_mismatches: 0`, `double_accepted: 0`; writes `docs/reports/m5/load-results.json` |
-| 8.4 | `pnpm check; pnpm test:integration` | All green (61 unit, 163 integration) |
+| 8.4 | `pnpm check; pnpm test:integration` | All green (unit and integration; counts in the M5 report) |
 
 ## 9. Before recording the final video (Sunset Sessions reset)
 
@@ -105,6 +121,9 @@ About 40 minutes. Nothing here moves money; every payment is simulated.
 | 9.2 | `pnpm demo:reset --env-file=.env.neon --confirm` | Prints `before`, `result` (`archivedRecommendations: 1`, `archivedExperiences: 1`) and `after.currentRecommendations: []` |
 | 9.3 | Window O as Irina → *Intelligence* | No recommendation; *Run demand analysis* → the open Sunset Sessions opportunity reappears with the same evidence |
 | 9.4 | Event page | The old *Second session* is gone from sale; tickets anyone bought for it stay valid |
-| 9.5 | Record the loop: *Let the agent prepare it* → *Approvals* → *Approve and publish* → buy one as Maya → *Actual sales since publishing* | As in [demo.md §4](demo.md#4-organizer--closed-loop-intelligence-pillars-0405) |
+| 9.5 | Window A as Maya: event → *Sunset Sessions · Saturday* → *Notify me* (skip if she already is on the list: it persists across resets) | "You're on the list · we'll tell you in your Inbox" |
+| 9.6 | Record the loop: *Let the agent prepare it* → *Approvals* → *Approve and publish* | Banner: "… 1 waitlisted attendee was told in their inbox." (or more, if others joined) |
+| 9.7 | Window A: reload | Header **Inbox 1** → notification → *See the new session* → buy one |
+| 9.8 | Window O: *Intelligence* | *Actual sales since publishing*, and *Waitlist told in-app* = 1 with "1 of them bought" |
 
 Report anything unexpected with the step number; nothing in these steps changes production configuration.

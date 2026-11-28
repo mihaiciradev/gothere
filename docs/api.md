@@ -25,6 +25,8 @@ otherwise `403 { reason: "csrf" }`. Bodies are strict: unknown fields (e.g. pric
 | GET | `/api/me/orders` | — | own orders |
 | GET | `/api/me/tickets` | — | own tickets |
 | GET | `/api/me/tickets/:id` | — | owner only |
+| GET | `/api/me/notifications` | — | own in-app notifications and unread count |
+| POST | `/api/me/notifications/read` | `{ ids: uuid[] }` or `{ all: true }` | marks own notifications read; others' ids ignored |
 
 `scenario` (simulator only): `success` (default), `decline`, `delayed_success`, `duplicate_notification`,
 `out_of_order`, `timeout`, `unavailable`. Non-default scenarios require `PAYMENT_SIMULATOR_SCENARIOS=enabled`

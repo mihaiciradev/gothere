@@ -39,3 +39,20 @@ call, and approval execution runs inside one transaction (ADR-0009).
 − Cursor's v1 API is in public beta; the client is tested against recorded shapes only (no live call has been made).
 − Viewers see the same operational data as admins (sanitized; fictional demo data on the preview).
 − Cursor does not publish per-run prices in its API; cost is bounded by run count, not by currency.
+
+## Addendum — contract verification before a live trial (2026-11-28)
+
+Checked against Cursor's published OpenAPI document (`cloud-agents-openapi.yaml`) and the v1 endpoints page. Still no
+live call has been made.
+
+| Point | Finding | Change |
+| --- | --- | --- |
+| Request body | All fields valid: only `prompt.text` is required; `agentId` must match `^bc-<uuid>$`; `mode` ∈ agent, plan; `autoCreatePR`, `workOnCurrentBranch`, `repos[{url, startingRef}]` as sent | none |
+| Duplicate id | `409 agent_id_conflict`, documented as the idempotent-create mechanism. Other 409 codes exist (`agent_archived`, `agent_busy`, …) | adopt the existing agent **only** on `agent_id_conflict`; other 409s are permanent |
+| Errors | `{ error: { code, message } }`, but a 401 is `{ code, message }` at the top level | the parser reads both |
+| Run status | CREATING, RUNNING, WAITING_FOR_BACKGROUND_WORK (active); FINISHED, ERROR, CANCELLED, EXPIRED (terminal); `git.branches[].prUrl` optional; `git` absent until a push | none (already handled) |
+| Maximum run time | Not documented by Cursor | `EXTERNAL_AGENT_MAX_RUN_MINUTES` (default 60): the maintenance pass cancels longer runs (`POST …/runs/{id}/cancel`) |
+| Model and cost | Billed from the Cursor plan's usage at the selected model's rate; Premium/Teams/Enterprise plan required; Cursor asks for a spend limit on first use; without `model`, user → team → system default | optional `CURSOR_MODEL` pins a model (an id from `GET /v1/models`) |
+| Monthly ceiling under concurrency | Two simultaneous approvals could both pass the count | the launch slot is reserved under an advisory lock (`external_started_at`, migration 0015); provider refusals release it |
+| Repository isolation | **A Cursor API key cannot be restricted to one repository through the API**; access follows the Cursor GitHub App installation and the key owner's repository permissions. With `workOnCurrentBranch: false` Cursor pushes a new `cursor/…` branch; whether it could push to the default branch is not documented | rely on GitHub: install the Cursor GitHub App on this repository only, protect `main` (pull request + review required, no direct pushes, no force pushes); the app always sends exactly one repository |
+| Rate limits | None documented for agent creation (429 with Retry-After) | transient: the job retries with backoff, at most 3 attempts, with the same agent id |

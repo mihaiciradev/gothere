@@ -24,9 +24,14 @@ export default function PrivacyPage() {
           of changes made by organisers and the system.
         </li>
         <li>
-          <strong>Interest signals:</strong> waitlist requests, views of sold-out sessions and searches that found nothing.
-          They are stored under a keyed one-way hash, not your account or visitor id, and are used only to show organisers
-          unmet demand in aggregate.
+          <strong>Interest signals:</strong> views of sold-out sessions and searches that found nothing are stored under a
+          keyed one-way hash, not your account or visitor id, and are used only to show organisers unmet demand in
+          aggregate. A <strong>waitlist request</strong> (&ldquo;Notify me&rdquo;, signed-in only) is also linked to your account,
+          so we can tell you if more places open; organisers only ever see counts, never who asked.
+        </li>
+        <li>
+          <strong>In-app notifications:</strong> if an organiser opens a new session for something you joined the
+          waitlist for, a message appears in your Inbox. Nothing is emailed or sent outside the app.
         </li>
         <li>
           <strong>Operational logs:</strong> request ids, error codes and timings. Secrets and credentials are redacted

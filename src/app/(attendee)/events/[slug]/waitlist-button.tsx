@@ -31,7 +31,7 @@ export function WaitlistButton({ inventoryItemId, itemName, eventSlug, initially
   if (state === "joined") {
     return (
       <p className="label text-lime" role="status">
-        You’re on the list
+        You’re on the list · we’ll tell you in your Inbox
       </p>
     );
   }
