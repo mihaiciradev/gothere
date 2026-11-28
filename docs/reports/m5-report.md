@@ -340,6 +340,18 @@ Live trial checklist (needs your approval): Cursor plan with Cloud Agents + spen
 `EXTERNAL_AGENT_MONTHLY_RUN_LIMIT=1`, `EXTERNAL_AGENT_MAX_RUN_MINUTES=30`; redeploy; then one simulated incident →
 package → request → approve; the next maintenance pass (cron, or `/api/operations/run`) launches it.
 
-### 12.4 Unchanged, as instructed
+### 12.4 Release of this pass
+
+| Step | Result |
+| --- | --- |
+| Gates (local) | typecheck, lint, boundaries (233 modules, 0 violations), no migration drift, **63 unit**, **172 integration**, seed, build, **Playwright 56 passed / 16 skipped / 0 failed** |
+| Neon | Migrations 0014 (notifications) and 0015 (external run start) applied as the migrator; runtime grants re-applied; role check passed; Sunset Sessions untouched (second session 0 sold, still published) |
+| Commit | `9f6773c` "Notify the waitlist in-app and harden the Cursor adapter" |
+| CI | Passed: https://github.com/mihaiciradev/gothere/actions/runs/46172786607 |
+| Vercel production | Ready on https://gothere.mihaic.me |
+| Checked from outside | `/`, `/notifications`, `/control` → 303 to the gate; `/api/me/notifications`, `/api/events` → 401; a payment-scenario request is stopped by the gate; `/privacy` 200; CSP, HSTS, `X-Frame-Options: DENY`, nosniff present |
+| Not checked by me | Signed-in pages on the deployment (I do not use the gate password): manual tests §4b and §9 cover the new flow |
+
+### 12.5 Unchanged, as instructed
 Payment failure controls stay disabled on the deployment; the site stays gated; Sunset Sessions on Neon stays as it
 is until the recording; no Cursor execution, no paid services, no other features.
