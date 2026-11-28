@@ -55,6 +55,15 @@ export function Tile({ label, value, hint, tone = "default" }: { label: string; 
   );
 }
 
+/** Shown to read-only reviewers. Controls are hidden; the server refuses changes regardless. */
+export function ReadOnlyNotice() {
+  return (
+    <p role="note" className="border border-dashed border-violet-soft px-4 py-2.5 font-mono text-xs text-violet-soft">
+      Read-only reviewer access · everything is visible, nothing can be changed, run or approved from this account.
+    </p>
+  );
+}
+
 export function Panel({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <section className="border border-border bg-raised" aria-label={title}>

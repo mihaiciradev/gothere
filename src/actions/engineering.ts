@@ -3,12 +3,16 @@ import { z } from "zod";
 import { serverEnv } from "@/infrastructure/env";
 import { externalAgentStatus } from "@/infrastructure/external-agent";
 import {
+  DISPATCH_INVESTIGATION_JOB,
+  addTimelineEntry,
   buildDiagnosticReport,
+  externalRunsThisMonth,
   generateInvestigationPackage,
   getInvestigationPackage,
   loadIncident,
-  recordDispatchOutcome,
+  markDispatchRequested,
 } from "@/modules/incidents";
+import { enqueueJob } from "@/modules/operations";
 import { AppError } from "@/shared/errors";
 import type { ActionDefinition, ExecutionContext } from "./types";
 
@@ -89,9 +93,14 @@ export const incidentDispatchInvestigation = define({
     const agent = externalAgentStatus();
     // Not connected: the approved request fails with this reason (stored on the request); the package stays generated.
     if (!agent.configured) throw new AppError("PRECONDITION_FAILED", agent.reason);
-    // A real adapter would start the external run here and return its id. None is connected in this build.
-    await recordDispatchOutcome(ctx.db, p.packageId, { status: "failed", executor: agent.executor });
-    throw new AppError("PRECONDITION_FAILED", "The external agent adapter is not implemented.");
+    if ((await externalRunsThisMonth(ctx.db, agent.executor)) >= agent.monthlyRunLimit) {
+      throw new AppError("PRECONDITION_FAILED", `The monthly external run limit (${agent.monthlyRunLimit}) is reached. Nothing was executed.`);
+    }
+    // Inside the approval transaction only durable intent is written; the network call happens in the job (ADR-0014).
+    await markDispatchRequested(ctx.db, p.packageId);
+    await enqueueJob(ctx.db, { type: DISPATCH_INVESTIGATION_JOB, payload: { packageId: p.packageId }, maxAttempts: 3, dedupeKey: `${DISPATCH_INVESTIGATION_JOB}:${p.packageId}` });
+    await addTimelineEntry(ctx.db, p.incidentId, { kind: "investigation_approved", actorType: "user", actorUserId: ctx.actor?.userId ?? null, detail: { packageId: p.packageId, executor: agent.executor } });
+    return { packageId: p.packageId, queued: true, executor: agent.executor };
   },
   describe: (p: DispatchParams) => `Dispatch the investigation package ${p.packageId.slice(0, 8)} to an external coding agent.`,
 });

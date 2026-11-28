@@ -114,6 +114,11 @@ export const investigationPackages = pgTable(
     report: jsonb("report").$type<Record<string, unknown>>().notNull(),
     executor: text("executor"),
     externalRef: text("external_ref"),
+    /** External run state (M5 adapter): web URL, last provider status, pull request, last poll. */
+    externalUrl: text("external_url"),
+    externalStatus: text("external_status"),
+    externalPrUrl: text("external_pr_url"),
+    externalSyncedAt: timestamp("external_synced_at", { withTimezone: true }),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

@@ -189,9 +189,46 @@ any action's permissions. Design: [ADR-0012](adr/0012-incident-detection.md), [A
 Triage in the Control Center (`/control`, platform admins): acknowledge → run the engineering agent (AI diagnosis
 with checked citations, or the runbook) → generate a package (a document only) → request an external investigation
 (HIGH, always approved by a person) → resolve with a note. **No external agent is connected**: an approved dispatch
-fails with "not executed" and the package stays "generated". Simulated scenarios (local/test/preview) create
-labelled records only. The platform admin account is seeded only in local/test, so the deployed preview has no
-Control Center user unless the CTO decides otherwise.
+fails with "not executed" and the package stays "generated" unless the Cursor adapter is enabled (below). Simulated
+scenarios (local/test/preview) create labelled records only.
+
+## Platform accounts (M5)
+
+Platform roles are never seeded on deployed databases. Provision them from this machine (ADR-0014):
+
+```bash
+pnpm platform:provision --env-file=.env.neon --role=admin      # PLATFORM_ADMIN_EMAIL, default admin@control.gothere.test
+pnpm platform:provision --env-file=.env.neon --role=reviewer   # PLATFORM_REVIEWER_EMAIL, default reviewer@control.gothere.test
+pnpm platform:provision --env-file=.env.neon --role=reviewer --rotate   # new password from the env file, sessions ended
+pnpm platform:provision --env-file=.env.neon --role=reviewer --revoke   # back to attendee, sessions ended
+```
+
+When `PLATFORM_ADMIN_PASSWORD` / `PLATFORM_REVIEWER_PASSWORD` is empty, a random 24-character password is appended to
+`.env.neon` (git-ignored) and never printed. The admin can operate the Control Center; the reviewer
+(`platform_viewer`) sees everything and can change nothing. Locally, `pnpm db:seed` creates
+`ops@control.gothere.test` (admin) and `viewer@control.gothere.test` (reviewer) with `SEED_ADMIN_PASSWORD`.
+
+## External coding agent (Cursor Cloud Agents, prepared, off)
+
+Enabling spends Cursor credits and needs the CTO's explicit authorization. To enable on a deployment:
+
+1. Cursor Dashboard → API Keys → create a key for a service account with access to the repository only.
+2. On Vercel (Production, Sensitive): `EXTERNAL_AGENT=cursor`, `CURSOR_API_KEY`, `CURSOR_REPOSITORY_URL`
+   (`https://github.com/<owner>/<repo>`), optionally `CURSOR_STARTING_REF` (default `main`) and
+   `EXTERNAL_AGENT_MONTHLY_RUN_LIMIT` (default 1). Redeploy.
+3. In the Control Center, an admin requests an external investigation for a package and a person approves it. The
+   approval queues `investigation.dispatch`; the next maintenance pass (cron or `/api/operations/run`) starts the run;
+   later passes record the outcome and the pull request link. Merge stays a human decision.
+
+To disable: set `EXTERNAL_AGENT=off` (queued dispatches then record "failed, not configured").
+
+## Load testing (M5)
+
+`pnpm build && pnpm load:test [--users=300 --duration=15 --concurrency=40]` creates a separate `gothere_load` database on
+the local Docker server (the `gothere` database is untouched), starts the production build on port 3100 against it
+(gate, AI and external agent off; auth rate limits off so sign-up is not the bottleneck) and runs: read throughput,
+sign-ups, a flash sale with more buyers than seats, sustained checkout, failure/recovery/idempotency probes, then
+checks the invariants in the database. Results: `docs/reports/m5/load-results.json`; analysis in the M5 report.
 
 ## Observability
 

@@ -25,7 +25,7 @@ export default function ControlLayout({ children }: LayoutProps<"/control">) {
               <ControlNav />
             </Suspense>
           </div>
-          <span className="ml-auto hidden font-mono text-[0.6875rem] text-graphite-400 md:block">platform admin</span>
+          <span className="ml-auto hidden font-mono text-[0.6875rem] text-graphite-400 md:block">platform staff</span>
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-6 md:px-8 md:pt-10">

@@ -150,8 +150,12 @@ same fingerprint opens a new incident. Every change is on the incident timeline 
 ## Investigation package
 
 ```text
- generated ──(human-approved dispatch, adapter connected)──► dispatched ──► completed | failed
+ generated ──request (HIGH, pending approval)──► generated
+ generated ──approved, adapter ON──► dispatch_requested ──job: launch outside the transaction──► dispatched ──sync──► completed | failed
+ generated ──approved, adapter OFF──► generated            (request "failed: not executed")
+ dispatch_requested ──job: monthly limit reached / provider refused / adapter switched off──► failed
 ```
 
-`generated` means a document only. With no external agent connected, an approved dispatch fails and the package stays
-`generated` ("not executed" in the UI).
+`generated` means a document only. `dispatched` is set only after the provider returned a run id; `completed`/`failed`
+come from the provider's run status (`FINISHED` vs `ERROR|CANCELLED|EXPIRED`). The adapter is off by default
+(ADR-0014), so in this deployment an approved dispatch fails and the package stays `generated` ("not executed").

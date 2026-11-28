@@ -85,6 +85,20 @@
       "when": 1795858668784,
       "tag": "0011_operational_event_dedupe",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795882025585,
+      "tag": "0012_living_ticket_and_reviewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795883327997,
+      "tag": "0013_recommendation_archive",
+      "breakpoints": true
     }
   ]
 }

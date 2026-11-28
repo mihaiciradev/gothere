@@ -16,7 +16,7 @@ process.env.E2E_GATE_PASSWORD ??= `gate-${randomUUID()}`;
 
 // AI is always off in end-to-end runs (empty = unset, overriding .env.local): tests never spend provider
 // credits and never depend on model latency. AI paths are covered by integration tests with a scripted provider.
-const aiOff = { ANTHROPIC_API_KEY: "", AI_MODEL_FAST: "", AI_MONTHLY_BUDGET_MINOR: "" };
+const aiOff = { ANTHROPIC_API_KEY: "", AI_MODEL_FAST: "", AI_MONTHLY_BUDGET_MINOR: "", EXTERNAL_AGENT: "off", CURSOR_API_KEY: "" };
 
 export default defineConfig({
   testDir: "tests/e2e",

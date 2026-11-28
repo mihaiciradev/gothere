@@ -62,3 +62,117 @@ export async function recordDispatchOutcome(
     .set({ status: outcome.status, executor: outcome.executor, externalRef: outcome.externalRef ?? null })
     .where(eq(investigationPackages.id, packageId));
 }
+
+/** What the incidents module needs from an external coding agent; bound to Cursor in the composition root. */
+export type ExternalAgentPort = {
+  executor: string;
+  launch(input: { packageId: string; name: string; prompt: string }): Promise<{ agentId: string; runId: string | null; url: string | null; alreadyExisted: boolean }>;
+  runState(agentId: string, runId: string): Promise<{ status: string; terminal: boolean; succeeded: boolean; prUrl: string | null; branch: string | null }>;
+  isPermanentError?(error: unknown): boolean;
+};
+
+export const DISPATCH_INVESTIGATION_JOB = "investigation.dispatch";
+
+/** Links from the provider are rendered in the Control Center: keep only plain https URLs. */
+export function safeHttpsUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** External runs started this calendar month (UTC) by an executor, for the hard monthly ceiling. */
+export async function externalRunsThisMonth(db: DbExecutor, executor: string): Promise<number> {
+  const result = await db.execute<{ runs: number }>(sql`
+    SELECT count(*)::int AS runs FROM investigation_packages
+    WHERE executor = ${executor} AND status IN ('dispatched', 'completed', 'failed') AND external_ref IS NOT NULL
+      AND updated_at >= date_trunc('month', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`);
+  return result.rows[0]?.runs ?? 0;
+}
+
+/** Instructions wrapped around the sanitized report. The agent gets nothing else from this system. */
+export function agentPrompt(markdown: string): string {
+  return [
+    "You are investigating a production incident in the gothere repository. The sanitized diagnostic report follows.",
+    "Rules: work only on a new branch and open a pull request for human review; never merge, push to main, deploy,",
+    "edit applied migrations in drizzle/, touch .env files, secrets, CI configuration or AGENTS.md/CLAUDE.md.",
+    "Start with a failing regression test that reproduces the incident, then the smallest fix. Run `pnpm check`.",
+    "If the evidence is insufficient, say so in the pull request description instead of guessing.",
+    "",
+    markdown,
+  ].join("\n");
+}
+
+/**
+ * Job: starts the external run for an approved dispatch. Runs outside any transaction (network call), re-checks
+ * the package state and the monthly ceiling, and records the run reference. A retried job adopts the run an
+ * earlier attempt started (deterministic agent id), so it can never pay twice.
+ */
+export async function dispatchInvestigation(db: DbExecutor, agent: ExternalAgentPort, packageId: string, limits: { monthlyRunLimit: number }) {
+  const pkg = await getInvestigationPackage(db, packageId);
+  if (pkg.status !== "dispatch_requested") return { started: false, reason: `package is ${pkg.status}` };
+  if ((await externalRunsThisMonth(db, agent.executor)) >= limits.monthlyRunLimit) {
+    await recordDispatchOutcome(db, packageId, { status: "failed", executor: agent.executor });
+    await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_not_executed", actorType: "system", actorUserId: null, detail: { packageId, executed: false, reason: "monthly external run limit reached" } });
+    return { started: false, reason: "monthly external run limit reached" };
+  }
+  const markdown = String((pkg.report as { markdown?: string }).markdown ?? "");
+  let launched;
+  try {
+    launched = await agent.launch({ packageId, name: `gothere incident ${pkg.incidentId.slice(0, 8)}`, prompt: agentPrompt(markdown) });
+  } catch (error) {
+    if (agent.isPermanentError?.(error)) {
+      await recordDispatchOutcome(db, packageId, { status: "failed", executor: agent.executor });
+      await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_not_executed", actorType: "system", actorUserId: null, detail: { packageId, executed: false, reason: "external agent refused the request" } });
+      return { started: false, reason: "external agent refused the request" };
+    }
+    throw error; // transient: the job retries with backoff
+  }
+  await db
+    .update(investigationPackages)
+    .set({
+      status: "dispatched",
+      executor: agent.executor,
+      externalRef: `${launched.agentId}/${launched.runId ?? ""}`,
+      externalUrl: safeHttpsUrl(launched.url),
+      externalStatus: "CREATING",
+      externalSyncedAt: sql`now()`,
+    })
+    .where(and(eq(investigationPackages.id, packageId), eq(investigationPackages.status, "dispatch_requested")));
+  await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_dispatched", actorType: "system", actorUserId: null, detail: { packageId, executed: true, executor: agent.executor, adopted: launched.alreadyExisted } });
+  return { started: true, agentId: launched.agentId };
+}
+
+/** Maintenance stage: polls dispatched runs (at most `limit`, each at most every 2 minutes) and records outcomes. */
+export async function syncExternalInvestigations(db: DbExecutor, agent: ExternalAgentPort, options: { limit?: number } = {}) {
+  const due = await db
+    .select()
+    .from(investigationPackages)
+    .where(
+      and(
+        eq(investigationPackages.status, "dispatched"),
+        eq(investigationPackages.executor, agent.executor),
+        sql`(${investigationPackages.externalSyncedAt} IS NULL OR ${investigationPackages.externalSyncedAt} < now() - interval '2 minutes')`,
+      ),
+    )
+    .limit(options.limit ?? 5);
+  let updated = 0;
+  for (const pkg of due) {
+    const [agentId, runId] = (pkg.externalRef ?? "").split("/");
+    if (!agentId || !runId) continue;
+    const state = await agent.runState(agentId, runId);
+    const status = state.terminal ? (state.succeeded ? "completed" : "failed") : "dispatched";
+    await db
+      .update(investigationPackages)
+      .set({ status, externalStatus: state.status, externalPrUrl: safeHttpsUrl(state.prUrl) ?? pkg.externalPrUrl, externalSyncedAt: sql`now()` })
+      .where(and(eq(investigationPackages.id, pkg.id), eq(investigationPackages.status, "dispatched")));
+    if (state.terminal) {
+      await addTimelineEntry(db, pkg.incidentId, { kind: "investigation_finished", actorType: "system", actorUserId: null, detail: { packageId: pkg.id, executed: true, outcome: state.status, prUrl: state.prUrl } });
+    }
+    updated += 1;
+  }
+  return updated;
+}

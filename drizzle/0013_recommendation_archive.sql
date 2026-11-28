@@ -1,0 +1,3 @@
+ALTER TABLE "commercial_recommendations" DROP CONSTRAINT "commercial_recommendations_source_kind_unique";--> statement-breakpoint
+ALTER TABLE "commercial_recommendations" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+CREATE UNIQUE INDEX "commercial_recommendations_source_kind_current" ON "commercial_recommendations" USING btree ("source_inventory_item_id","kind") WHERE archived_at IS NULL;

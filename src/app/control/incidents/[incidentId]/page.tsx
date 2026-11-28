@@ -4,11 +4,12 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { listPlatformActionRequests } from "@/actions";
 import { getDb } from "@/infrastructure/db/client";
+import { externalAgentStatus } from "@/infrastructure/external-agent";
 import { getIncident, incidentKinds } from "@/modules/incidents";
 import { isAppError } from "@/shared/errors";
-import { controlActor } from "../../_lib/context";
+import { controlContext } from "../../_lib/context";
 import { ActionButton, AgentButton, PlatformDecision, StatusControls } from "../../_components/control-actions";
-import { Heading, OriginBadge, Panel, SeverityBadge, StatusBadge, stamp } from "../../_components/ui";
+import { Heading, OriginBadge, Panel, ReadOnlyNotice, SeverityBadge, StatusBadge, stamp } from "../../_components/ui";
 
 type Params = Promise<{ incidentId: string }>;
 
@@ -26,7 +27,7 @@ const money = (minor: unknown, currency: unknown) =>
 async function Incident({ params }: { params: Params }) {
   await connection();
   const { incidentId } = await params;
-  const actor = await controlActor(`/control/incidents/${incidentId}`);
+  const { actor, canOperate } = await controlContext(`/control/incidents/${incidentId}`);
   const db = getDb();
   let detail;
   try {
@@ -37,6 +38,7 @@ async function Incident({ params }: { params: Params }) {
   }
   const requests = await listPlatformActionRequests(db, actor, { incidentId });
   const { incident, events, timeline, packages } = detail;
+  const agent = externalAgentStatus();
   const kind = incidentKinds[incident.kind];
   const commercial = incident.commercialImpact as Record<string, unknown>;
   const technical = incident.technicalImpact as Record<string, unknown>;
@@ -53,6 +55,7 @@ async function Incident({ params }: { params: Params }) {
 
   return (
     <div className="space-y-6">
+      {!canOperate && <ReadOnlyNotice />}
       <nav aria-label="Breadcrumb" className="font-mono text-xs text-graphite-400">
         <Link href="/control/incidents" className="hover:text-graphite-100">Incidents</Link> / <span>{incident.id.slice(0, 8)}</span>
       </nav>
@@ -131,14 +134,14 @@ async function Incident({ params }: { params: Params }) {
           </div>
         )}
         <div className="mt-4 border-t border-border pt-4">
-          <AgentButton incidentId={incident.id} />
+          {canOperate ? <AgentButton incidentId={incident.id} /> : <p className="text-xs text-graphite-400">An administrator can run the engineering agent.</p>}
           <p className="mt-2 text-xs text-graphite-400">
             The agent reads only the sanitized report. It may prepare a package or request an external investigation; it cannot approve or run one.
           </p>
         </div>
       </Panel>
 
-      <Panel title="Investigation packages" actions={<ActionButton actionId="incident.generate_investigation_package" input={{ incidentId: incident.id }} label="Generate package" done="Package generated (not executed)." />}>
+      <Panel title={`Investigation packages · external agent: ${agent.configured ? `${agent.executor} (max ${agent.monthlyRunLimit}/month)` : "not connected"}`} actions={canOperate && <ActionButton actionId="incident.generate_investigation_package" input={{ incidentId: incident.id }} label="Generate package" done="Package generated (not executed)." />}>
         {packages.length === 0 ? (
           <p className="text-sm text-graphite-400">No package yet.</p>
         ) : (
@@ -150,14 +153,20 @@ async function Incident({ params }: { params: Params }) {
                     {p.id.slice(0, 8)} · {stamp(p.createdAt)}
                   </p>
                   <p className={`mt-1 text-sm ${p.status === "dispatched" || p.status === "completed" ? "text-lime" : "text-warning"}`}>
-                    {p.status === "generated" || p.status === "dispatch_requested" ? "Generated package · not executed" : `${p.status} by ${p.executor ?? "unknown"}`}
+                    {p.status === "generated" ? "Generated package · not executed" : p.status === "dispatch_requested" ? (p.executor ? "Approved · queued for the external agent" : "Generated package · not executed") : `${p.status} by ${p.executor ?? "unknown"}${p.externalStatus ? ` · ${p.externalStatus}` : ""}`}
                   </p>
+                  {(p.externalUrl || p.externalPrUrl) && (
+                    <p className="mt-1 flex flex-wrap gap-3 font-mono text-xs">
+                      {p.externalUrl && <a href={p.externalUrl} rel="noreferrer" className="text-graphite-200 underline-offset-4 hover:underline">Agent run ↗</a>}
+                      {p.externalPrUrl && <a href={p.externalPrUrl} rel="noreferrer" className="text-lime underline-offset-4 hover:underline">Pull request for review ↗</a>}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
                   <a href={`/api/control/packages/${p.id}`} className="border border-graphite-500 px-3 py-1.5 font-mono text-xs uppercase tracking-wider hover:border-lime hover:text-lime">
                     Download report (.md)
                   </a>
-                  {(p.status === "generated" || p.status === "dispatch_requested") && (
+                  {canOperate && (p.status === "generated" || p.status === "dispatch_requested") && (
                     <ActionButton actionId="incident.dispatch_investigation" input={{ packageId: p.id }} label="Request external investigation" done="Requested." />
                   )}
                 </div>
@@ -186,7 +195,7 @@ async function Incident({ params }: { params: Params }) {
                   </p>
                   {r.status === "failed" && <p className="mt-1 text-xs text-warning">Not executed: {String(r.result?.message ?? r.errorCode)}</p>}
                 </div>
-                {r.status === "pending_approval" && <PlatformDecision requestId={r.id} paramsHash={r.paramsHash} />}
+                {canOperate && r.status === "pending_approval" && <PlatformDecision requestId={r.id} paramsHash={r.paramsHash} />}
               </li>
             ))}
           </ul>
@@ -226,7 +235,7 @@ async function Incident({ params }: { params: Params }) {
       </div>
 
       <Panel title="Status">
-        <StatusControls incidentId={incident.id} status={incident.status} />
+        {canOperate ? <StatusControls incidentId={incident.id} status={incident.status} /> : <p className="text-sm text-graphite-300">Status: {incident.status}. Only administrators change incident status.</p>}
       </Panel>
     </div>
   );

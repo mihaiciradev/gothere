@@ -43,6 +43,17 @@ const serverEnvSchema = z.object({
   AI_INPUT_MICRO_USD_PER_MTOK: unsetIfEmpty(z.coerce.number().int().min(1).optional()),
   AI_OUTPUT_MICRO_USD_PER_MTOK: unsetIfEmpty(z.coerce.number().int().min(1).optional()),
   AI_TIMEOUT_MS: unsetIfEmpty(z.coerce.number().int().min(1000).max(60_000).default(12_000)),
+
+  /**
+   * External coding agent (ADR-0014). Off unless "cursor" and the key and repository are set. Enabling it spends
+   * Cursor credits: only with the CTO's explicit authorization.
+   */
+  EXTERNAL_AGENT: unsetIfEmpty(z.enum(["off", "cursor"]).optional()),
+  CURSOR_API_KEY: unsetIfEmpty(z.string().min(10).optional()),
+  CURSOR_REPOSITORY_URL: unsetIfEmpty(z.url().refine((u) => u.startsWith("https://github.com/"), "must be a https://github.com/ repository URL").optional()),
+  CURSOR_STARTING_REF: unsetIfEmpty(z.string().regex(/^[A-Za-z0-9._/-]+$/, "must be a branch name or commit SHA").optional()),
+  /** Hard ceiling on external runs per calendar month (UTC), checked at approval and again before launch. */
+  EXTERNAL_AGENT_MONTHLY_RUN_LIMIT: unsetIfEmpty(z.coerce.number().int().min(0).max(20).optional()),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

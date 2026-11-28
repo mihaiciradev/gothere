@@ -35,6 +35,8 @@ test.describe("access gate", () => {
 
   test("a wrong password is refused; the right one opens the site and returns to the requested page", async ({ page }) => {
     await page.goto(`${gated}/discover`);
+    // The form streams in and hydrates; typing before that can be wiped (then "required" blocks the submit).
+    await page.waitForLoadState("networkidle");
     await page.getByLabel("Access password").fill("definitely-not-it");
     await page.getByRole("button", { name: "Enter" }).click();
     await expect(page.getByText("That password is not right.")).toBeVisible();

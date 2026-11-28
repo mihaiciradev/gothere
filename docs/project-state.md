@@ -1,8 +1,8 @@
 # Project state
 
-Last updated: 2026-11-28 · Current milestone: **M4 complete — awaiting independent review**. Do not start M5 until the review is closed.
+Last updated: 2026-11-28 · Current milestone: **M5 complete — awaiting CTO review**. No further milestone is planned until the review is closed.
 
-Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-report.md](reports/m1-report.md) · [reports/m2-report.md](reports/m2-report.md) · [reports/m3-report.md](reports/m3-report.md) · [reports/m4-report.md](reports/m4-report.md).
+Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-report.md](reports/m1-report.md) · [reports/m2-report.md](reports/m2-report.md) · [reports/m3-report.md](reports/m3-report.md) · [reports/m4-report.md](reports/m4-report.md) · [reports/m5-report.md](reports/m5-report.md) · demo: [demo.md](demo.md).
 
 ## Milestones
 
@@ -12,8 +12,8 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 | M1 Transactional ticketing engine | ✅ Done (conditionally approved) |
 | M2 Attendee experience | ✅ Done |
 | M3 AI and organizer intelligence | ✅ Done (approved) |
-| M4 Engineering intelligence | ✅ Done (pending review) |
-| M5 Verification and release | ⏳ Next |
+| M4 Engineering intelligence | ✅ Done (approved) |
+| M5 Verification and release | ✅ Done (pending review) |
 
 ## M3 delivered
 
@@ -32,6 +32,17 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 - Control Center: health, incidents, transactions, AI usage, audit; simulated scenarios labelled apart from live telemetry.
 - Quality: 201 Vitest tests (55 unit, 146 integration), 52 Playwright tests (desktop + mobile, axe).
 
+## M5 delivered (2026-11-28)
+
+- Living Ticket (ADR-0015): phases, the holder's plan, programme with clashes, bookable experiences with live
+  availability, on-the-day guide, contextual tips, labelled festival-day preview.
+- Read-only Control Center reviewers (`platform_viewer`) and `platform:provision`; admin and reviewer provisioned on Neon.
+- Cursor Cloud Agents v1 adapter, prepared and off (ADR-0014): durable job outside transactions, idempotent launch,
+  monthly run ceiling, status sync with PR link.
+- Isolated load test (`pnpm load:test`): 300 buyers / 150 seats → exactly 150 sold, 0 oversold; ~45 orders/s per process.
+- Repeatable demo: `pnpm demo:reset` archives a completed Sunset Sessions run without deleting anything; demo guide.
+- Quality: 222 Vitest tests (61 unit, 161 integration), Playwright desktop + mobile with axe.
+
 ## Pre-M4 readiness (2026-11-28)
 
 - Neon migrated (through 0008), seeded, restricted runtime role verified on direct and pooled connections; no administrator account. See [operations.md § Neon setup](operations.md#neon-setup).
@@ -41,24 +52,26 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 
 ## Known limitations
 
-- Living ticket is a placeholder. No external coding agent is connected (packages are generated, not executed).
-- No platform admin on the deployed preview (seeded only locally), so the Control Center is demonstrated locally.
+- The external coding agent is prepared but off (no credits authorized); no investigation has actually run.
 - Detection is pull-based with no alert channel (R-27); browser errors are not collected.
 - Waitlist does not send notifications (no email provider).
-- Organizer screens cover intelligence and approvals; event and inventory editing are API-only.
-- Imagery is hotlinked from Unsplash (R-17). No CSP yet (R-02, M5).
-- No email verification, password reset or social sign-in. QR codes are display-only.
-- Deployed via Git to Vercel production (public); release verification (M5) not done yet.
+- Organizer screens cover intelligence and approvals; event, inventory, programme and guide editing are API/seed-only.
+- No email verification, password reset or social sign-in. QR codes are display-only (no check-in).
+- Imagery is hotlinked from Unsplash (R-17). CSP allows inline scripts (PPR, ADR-0011).
+- Load numbers are from one laptop process; production capacity on Vercel + Neon is projected, not measured.
 
-## Next actions (M5 — verification and release, after review)
+## Next actions (after the M5 review)
 
-1. End-to-end and security verification against the deployed preview (behind the gate), including CSP review.
-2. Controlled k6 load test of reservations and checkout against a non-production database; publish measured results.
-3. Performance pass on the heaviest pages; visual refinement.
-4. Release checklist: remove the gate (SITE_ACCESS=open) only after sign-off; alert sink decision (R-27).
+1. CTO decisions in [reports/m5-report.md §11](reports/m5-report.md#11-what-you-need-to-do).
+2. Highest-value gaps: waitlist notification when a recommended session is published; organizer editing screens;
+   check-in.
+3. Release checklist: remove the gate (`SITE_ACCESS=open`) only after sign-off; alert sink decision (R-27).
 
 ## Open decisions for the CTO
 
-- Whether the production deployment may stay public before M5 (R-23), or be closed until then.
+- Whether to authorize a Cursor Cloud Agent trial (credits, repository-scoped key).
+- Whether to reset the Sunset Sessions scenario on Neon before presenting (`pnpm demo:reset --env-file=.env.neon`).
+- Whether to enable simulator failure scenarios on the deployed preview.
+- When to remove the access gate.
 
-See [reports/m3-report.md §9](reports/m3-report.md#9-decisions-requested).
+See [reports/m5-report.md §11](reports/m5-report.md#11-what-you-need-to-do).

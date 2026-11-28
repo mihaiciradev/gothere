@@ -1,12 +1,12 @@
 import { desc, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/infrastructure/db/client";
 import { auditRecords } from "@/infrastructure/db/schema";
-import { type Actor, requirePlatformAdminById } from "@/modules/identity";
+import { type Actor, requirePlatformReaderById } from "@/modules/identity";
 
-/** Control Center read models. Platform admins only; nothing here writes. */
+/** Control Center read models. Platform admins and read-only reviewers; nothing here writes. */
 
 export async function healthSnapshot(db: DbExecutor, actor: Actor) {
-  await requirePlatformAdminById(db, actor.userId);
+  await requirePlatformReaderById(db, actor.userId);
   const started = performance.now();
   await db.execute(sql`SELECT 1`);
   const dbLatencyMs = Math.round(performance.now() - started);
@@ -34,7 +34,7 @@ export async function healthSnapshot(db: DbExecutor, actor: Actor) {
 }
 
 export async function recentTransactions(db: DbExecutor, actor: Actor, limit = 40) {
-  await requirePlatformAdminById(db, actor.userId);
+  await requirePlatformReaderById(db, actor.userId);
   const attempts = await db.execute<{
     id: string; status: string; disposition: string; amount_minor: number; currency: string; created_at: Date; reservation_id: string;
     reservation_status: string; event_title: string; order_id: string | null; origin: string;
@@ -58,7 +58,7 @@ export async function recentTransactions(db: DbExecutor, actor: Actor, limit = 4
 }
 
 export async function aiUsageSummary(db: DbExecutor, actor: Actor) {
-  await requirePlatformAdminById(db, actor.userId);
+  await requirePlatformReaderById(db, actor.userId);
   const [byFeature, byDay, recent] = await Promise.all([
     db.execute<{ feature: string; status: string; calls: number; input_tokens: number; output_tokens: number; cost_micro_usd: number }>(sql`
       SELECT feature, status::text, count(*)::int AS calls, coalesce(sum(input_tokens), 0)::int AS input_tokens,
@@ -76,6 +76,6 @@ export async function aiUsageSummary(db: DbExecutor, actor: Actor) {
 }
 
 export async function recentAudit(db: DbExecutor, actor: Actor, limit = 25) {
-  await requirePlatformAdminById(db, actor.userId);
+  await requirePlatformReaderById(db, actor.userId);
   return db.select().from(auditRecords).orderBy(desc(auditRecords.occurredAt)).limit(limit);
 }

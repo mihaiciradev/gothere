@@ -94,7 +94,17 @@ Status: ✅ enforced and tested · ⏳ planned (milestone).
 | INC-3 | A persistent condition counts once per dedupe key | Unique (fingerprint, dedupe_key) | `incidents › records a persistent condition once…`, detector tests | ✅ |
 | INC-4 | Stored evidence contains no secrets or personal data and is append-only | `sanitize` before storage; trigger | `incidents › sanitizes messages and contexts…`, unit sanitization | ✅ |
 | INC-5 | Commercial impact uses recorded amounts only; failed requests are never priced | `domain/impact.ts` | unit `counts money only from recorded amounts…`, detector tests | ✅ |
-| INC-6 | Control Center and platform actions are for platform admins, read from the database | `requirePlatformAdminById` | `incidents › is for platform administrators only…` (forged session role rejected) | ✅ |
-| INC-7 | External investigations never run without a human approval, at any severity, and are never reported as executed unless they were | `approval: "always"`; content-hash binding; no adapter connected | `incidents › never runs an external investigation without approval, even for a P0…` | ✅ |
+| INC-6 | Control Center reads need a platform role (admin or read-only viewer); every change, agent run, simulation, platform action and approval needs the admin role; both read from the database | `requirePlatformReaderById` / `requirePlatformAdminById` | `incidents › is for platform administrators only…` (forged session role rejected), `platform-reviewer › …` | ✅ |
+| INC-7 | External investigations never run without a human approval, at any severity, and are never reported as executed unless they were | `approval: "always"`; content-hash binding; adapter off by default | `incidents › never runs an external investigation without approval, even for a P0…`, `external-agent › with the integration off…` | ✅ |
+| INC-10 | No network call to the external agent inside a transaction; at most one paid run per package; a monthly run ceiling | Approval writes intent + a durable job; the job launches outside; deterministic agent id (409 → adopt); limit checked at approval and at launch | `external-agent › an approval only queues a job…`, `› refuses at approval once the monthly run limit…`, unit `adopts the existing agent on 409…` | ✅ |
 | INC-8 | The engineering agent sees only the sanitized report and its causes cite real evidence | Report-only prompt; citation filter; runbook fallback | `incidents › keeps causes that cite real evidence…`, `› falls back to the runbook…` | ✅ |
 | INC-9 | Simulated incidents never mix with live telemetry and are refused in production | `origin` on events and incidents; fingerprints include origin | `incidents › simulated incidents are labelled…` | ✅ |
+
+## Living ticket (M5)
+
+| ID | Invariant | Enforcement | Test | Status |
+| --- | --- | --- | --- | --- |
+| LT-1 | Only the ticket holder sees the companion | `getTicketForUser` (owner filter) before anything else | `living-ticket › only the holder can open the companion` | ✅ |
+| LT-2 | Programme and guide rows belong to the event's tenant | Composite foreign keys (event id, organization id) | `living-ticket › programme and guide rows are pinned…` | ✅ |
+| LT-3 | Availability in the companion is the live, expiry-aware availability | Reuses `getPublishedEvent` (inventory availability) | `living-ticket › before the event…`, `› sold-out experiences…` | ✅ |
+| LT-4 | A preview instant only changes presentation, only inside the event window, and is labelled | `previewInstant` bounds; the companion writes nothing | `living-ticket › a preview instant inside the event window…` | ✅ |

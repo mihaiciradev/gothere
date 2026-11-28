@@ -7,22 +7,41 @@ import { Suspense } from "react";
 import { formatDateRange, formatDay, formatTime } from "@/components/format";
 import { Photo } from "@/components/media/photo";
 import { getDb } from "@/infrastructure/db/client";
-import { getTicketForUser } from "@/modules/ticketing";
+import { serverEnv } from "@/infrastructure/env";
+import { type TicketCompanion, getTicketCompanion } from "@/modules/ticketing";
 import { isAppError } from "@/shared/errors";
 import { requireActorOrRedirect } from "../../_lib/session";
+import { Companion } from "./companion";
 
 export const metadata: Metadata = { title: "Ticket", robots: { index: false } };
 
 type Params = Promise<{ id: string }>;
+type Search = Promise<{ at?: string | string[] }>;
 
-export default function TicketPage({ params }: { params: Params }) {
+export default function TicketPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   return (
     <div className="container-edge pt-24 md:pt-32">
-      <Suspense fallback={<div aria-busy="true" className="mx-auto h-[80vh] max-w-md animate-pulse bg-graphite-900/40" />}>
-        <Ticket params={params} />
+      <Suspense fallback={<div aria-busy="true" className="mx-auto h-[80vh] max-w-5xl animate-pulse bg-graphite-900/40" />}>
+        <Ticket params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
+}
+
+/** Demonstration instants for the companion (outside production): the morning of day one, during a booking, after. */
+function previewLinks(data: TicketCompanion): { label: string; href: string }[] | null {
+  if (serverEnv().APP_ENV === "production") return null;
+  const { event } = data.ticket;
+  const base = `/tickets/${data.ticket.id}`;
+  const at = (d: Date) => `${base}?at=${encodeURIComponent(d.toISOString())}`;
+  const firstBooked = data.booked[0];
+  const live = firstBooked ? new Date(firstBooked.startsAt.getTime() - 45 * 60_000) : new Date(event.startsAt.getTime() + 3 * 3_600_000);
+  return [
+    { label: "Today (live clock)", href: base },
+    { label: `Opening day, ${formatTime(new Date(event.startsAt.getTime() - 2 * 3_600_000), event.timeZone)}`, href: at(new Date(event.startsAt.getTime() - 2 * 3_600_000)) },
+    { label: `${formatDay(live, event.timeZone)}, ${formatTime(live, event.timeZone)}`, href: at(live) },
+    { label: "After the event", href: at(new Date(event.endsAt.getTime() + 3_600_000)) },
+  ];
 }
 
 /** Rendered on the server as an SVG data URI: no client code, nothing to tamper with in the page. */
@@ -38,20 +57,23 @@ async function qrDataUri(code: string): Promise<string> {
 
 const statusCopy = { valid: "Valid", checked_in: "Used", void: "Void" } as const;
 
-async function Ticket({ params }: { params: Params }) {
+async function Ticket({ params, searchParams }: { params: Params; searchParams: Search }) {
   await connection();
   const { id } = await params;
+  const { at } = await searchParams;
   const actor = await requireActorOrRedirect(`/tickets/${id}`);
-  const ticket = await getTicketForUser(getDb(), actor, id).catch((error: unknown) => {
+  const companion = await getTicketCompanion(getDb(), actor, id, { previewAt: typeof at === "string" ? at : undefined }).catch((error: unknown) => {
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
     throw error;
   });
+  const { ticket } = companion;
   const { event } = ticket;
   const tz = event.timeZone;
   const qr = await qrDataUri(ticket.code);
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto grid max-w-5xl gap-10 md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] md:gap-14">
+      <div className="md:sticky md:top-28 md:self-start">
       <Link href="/tickets" className="label text-graphite-400 hover:text-offwhite">
         ← All tickets
       </Link>
@@ -112,17 +134,9 @@ async function Ticket({ params }: { params: Params }) {
         </div>
       </article>
 
-      <section aria-labelledby="companion" className="mt-6 border border-violet/40 p-5">
-        <p id="companion" className="flex items-center gap-2 label text-violet-soft">
-          <span aria-hidden className="size-1.5 bg-violet" /> Living ticket · coming soon
-        </p>
-        <p className="mt-3 text-sm text-graphite-300">
-          Your schedule, nearby experiences and help on the day will appear here as the event approaches.
-        </p>
-        <Link href={`/events/${event.slug}`} className="mt-4 inline-block label text-offwhite hover:text-lime">
-          Event programme →
-        </Link>
-      </section>
+      </div>
+
+      <Companion data={companion} previewLinks={previewLinks(companion)} />
     </div>
   );
 }

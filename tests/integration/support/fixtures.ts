@@ -30,7 +30,7 @@ export async function createUser(db: Database, overrides: Partial<typeof users.$
   return row!;
 }
 
-export function actorFor(user: { id: string; email: string; platformRole?: "attendee" | "platform_admin" }): Actor {
+export function actorFor(user: { id: string; email: string; platformRole?: "attendee" | "platform_admin" | "platform_viewer" }): Actor {
   return { kind: "user", userId: user.id, email: user.email, platformRole: user.platformRole ?? "attendee" };
 }
 

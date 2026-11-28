@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/infrastructure/db/client";
 import { commercialRecommendations } from "@/infrastructure/db/schema";
 import type { Actor } from "@/modules/identity";
@@ -157,6 +157,7 @@ export async function analyzeDemand(db: DbExecutor, actor: Actor, organizationId
       .values({ organizationId, eventId: row.event_id, sourceInventoryItemId: opportunity.inventoryItemId, kind: opportunity.kind, status: "open", ...values })
       .onConflictDoUpdate({
         target: [commercialRecommendations.sourceInventoryItemId, commercialRecommendations.kind],
+        targetWhere: sql`archived_at IS NULL`,
         set: { ...values, updatedAt: sql`now()` },
         setWhere: sql`${commercialRecommendations.status} = 'open'`,
       });
@@ -173,7 +174,13 @@ async function listRecommendationsUnchecked(db: DbExecutor, organizationId: stri
   const rows = await db
     .select()
     .from(commercialRecommendations)
-    .where(and(eq(commercialRecommendations.organizationId, organizationId), eventId ? eq(commercialRecommendations.eventId, eventId) : undefined))
+    .where(
+      and(
+        eq(commercialRecommendations.organizationId, organizationId),
+        isNull(commercialRecommendations.archivedAt),
+        eventId ? eq(commercialRecommendations.eventId, eventId) : undefined,
+      ),
+    )
     .orderBy(desc(commercialRecommendations.updatedAt));
   return rows.map(toRecommendation);
 }
@@ -192,7 +199,8 @@ export async function getRecommendation(
   options: { permission?: OrganizationPermission; organizationId?: string; forUpdate?: boolean } = {},
 ) {
   assertUuid(recommendationId, "Recommendation");
-  const query = db.select().from(commercialRecommendations).where(eq(commercialRecommendations.id, recommendationId));
+  // Archived recommendations (demo resets) are history: not found for every workflow.
+  const query = db.select().from(commercialRecommendations).where(and(eq(commercialRecommendations.id, recommendationId), isNull(commercialRecommendations.archivedAt)));
   const [row] = options.forUpdate ? await query.for("update") : await query;
   if (!row || (options.organizationId && row.organizationId !== options.organizationId)) throw new AppError("NOT_FOUND", "Recommendation not found.");
   await requireOrganizationPermission(db, actor, row.organizationId, options.permission ?? "recommendation.read");
@@ -230,7 +238,7 @@ export async function markRecommendationDrafted(db: DbExecutor, recommendationId
   const updated = await db
     .update(commercialRecommendations)
     .set({ status: "drafted", experienceId })
-    .where(and(eq(commercialRecommendations.id, recommendationId), eq(commercialRecommendations.status, "open")))
+    .where(and(eq(commercialRecommendations.id, recommendationId), eq(commercialRecommendations.status, "open"), isNull(commercialRecommendations.archivedAt)))
     .returning({ id: commercialRecommendations.id });
   if (updated.length === 0) throw new AppError("CONFLICT", "This recommendation already has a draft.");
 }

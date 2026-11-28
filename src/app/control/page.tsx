@@ -6,10 +6,10 @@ import { getDb } from "@/infrastructure/db/client";
 import { serverEnv } from "@/infrastructure/env";
 import { aiSpendThisMonth } from "@/modules/operations";
 import { healthSnapshot, listIncidents, recentAudit, simulationScenarios } from "@/modules/incidents";
-import { controlActor } from "./_lib/context";
+import { controlContext } from "./_lib/context";
 import { SimulateButtons } from "./_components/control-actions";
 import { IncidentList } from "./_components/incident-list";
-import { Heading, Panel, Tile, stamp, usd } from "./_components/ui";
+import { Heading, Panel, ReadOnlyNotice, Tile, stamp, usd } from "./_components/ui";
 
 export default function ControlHome() {
   return (
@@ -21,7 +21,7 @@ export default function ControlHome() {
 
 async function Health() {
   await connection();
-  const actor = await controlActor("/control");
+  const { actor, canOperate } = await controlContext("/control");
   const db = getDb();
   const [health, open, audit, spend] = await Promise.all([
     healthSnapshot(db, actor),
@@ -37,6 +37,7 @@ async function Health() {
 
   return (
     <div className="space-y-8">
+      {!canOperate && <ReadOnlyNotice />}
       <Heading eyebrow={`Environment · ${serverEnv().APP_ENV}`} title="System health">
         Live telemetry from this database. Simulated demonstration incidents are counted and listed separately.
       </Heading>
@@ -60,7 +61,9 @@ async function Health() {
         <p className="mb-3 text-sm text-graphite-300">
           Records only: nothing fails and no real data is touched. Use them to walk through detection, analysis and governed investigation.
         </p>
-        {simulations ? (
+        {!canOperate ? (
+          <p className="text-sm text-graphite-400">Read-only access: an administrator can start a simulation.</p>
+        ) : simulations ? (
           <SimulateButtons scenarios={Object.entries(simulationScenarios).map(([id, s]) => ({ id, label: s.label }))} />
         ) : (
           <p className="text-sm text-graphite-400">Simulations are disabled in production.</p>

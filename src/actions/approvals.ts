@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Database, DbExecutor } from "@/infrastructure/db/client";
 import { actionRequests, users } from "@/infrastructure/db/schema";
 import { recordAudit } from "@/modules/audit";
-import { type Actor, requirePlatformAdminById } from "@/modules/identity";
+import { type Actor, requirePlatformReaderById } from "@/modules/identity";
 import { requireOrganizationPermission } from "@/modules/organizations";
 import { AppError, isAppError, toPublicError } from "@/shared/errors";
 import { assertUuid } from "@/shared/ids";
@@ -121,9 +121,9 @@ export async function listActionRequests(db: Database, actor: Actor, organizatio
   return requestViews(db, eq(actionRequests.organizationId, organizationId));
 }
 
-/** Platform-scope requests (Control Center), optionally those about one incident. Platform admins only. */
+/** Platform-scope requests (Control Center), optionally those about one incident. Admins and read-only reviewers. */
 export async function listPlatformActionRequests(db: Database, actor: Actor, options: { incidentId?: string } = {}): Promise<ActionRequestView[]> {
-  await requirePlatformAdminById(db, actor.userId);
+  await requirePlatformReaderById(db, actor.userId);
   await expireOverdue(db, null);
   return requestViews(
     db,

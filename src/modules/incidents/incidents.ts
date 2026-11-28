@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { DbExecutor } from "@/infrastructure/db/client";
 import { incidentTimeline, incidents, investigationPackages, operationalEvents, users } from "@/infrastructure/db/schema";
 import { recordAudit } from "@/modules/audit";
-import { type Actor, requirePlatformAdminById } from "@/modules/identity";
+import { type Actor, requirePlatformAdminById, requirePlatformReaderById } from "@/modules/identity";
 import { AppError } from "@/shared/errors";
 import { assertUuid } from "@/shared/ids";
 import { type IncidentKindId, isIncidentKind } from "./domain/catalogue";
@@ -19,13 +19,13 @@ export const incidentFiltersSchema = z
   })
   .strict();
 
-/** Control Center reads and changes require the platform-admin role, re-read from the database. */
+/** Reads need a platform role (admin or read-only reviewer); changes need the admin role. Both re-read from the database. */
 async function admin(db: DbExecutor, actor: Actor) {
   await requirePlatformAdminById(db, actor.userId);
 }
 
 export async function listIncidents(db: DbExecutor, actor: Actor, filters: unknown = {}) {
-  await admin(db, actor);
+  await requirePlatformReaderById(db, actor.userId);
   const f = incidentFiltersSchema.parse(filters);
   const conditions: SQL[] = [];
   if (f.status === "unresolved") conditions.push(inArray(incidents.status, ["open", "investigating", "mitigated"]));
@@ -41,7 +41,7 @@ export async function listIncidents(db: DbExecutor, actor: Actor, filters: unkno
 }
 
 export async function getIncident(db: DbExecutor, actor: Actor, incidentId: string) {
-  await admin(db, actor);
+  await requirePlatformReaderById(db, actor.userId);
   return loadIncident(db, incidentId);
 }
 

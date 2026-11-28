@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { createAuth } from "../src/infrastructure/auth/auth";
 import { createDatabase } from "../src/infrastructure/db/client";
 import {
+  eventGuideEntries,
+  eventProgrammeSlots,
   events,
   experiences,
   inventoryItems,
@@ -168,6 +170,29 @@ async function main() {
         .from(experiences)
         .where(and(eq(experiences.eventId, eventId), eq(experiences.slug, experience.slug)));
       await ensureInventory(experience.inventory, experienceRow!.id);
+    }
+
+    // Living ticket content. Idempotent on (event, stage, start) and (event, topic).
+    for (const slot of event.programme ?? []) {
+      await db
+        .insert(eventProgrammeSlots)
+        .values({
+          organizationId,
+          eventId,
+          title: slot.title,
+          stage: slot.stage,
+          kind: slot.kind ?? "performance",
+          description: slot.description,
+          startsAt: new Date(slot.startsAt),
+          endsAt: new Date(slot.endsAt),
+        })
+        .onConflictDoNothing();
+    }
+    for (const [position, entry] of (event.guide ?? []).entries()) {
+      await db
+        .insert(eventGuideEntries)
+        .values({ organizationId, eventId, topic: entry.topic, title: entry.title, body: entry.body, position })
+        .onConflictDoUpdate({ target: [eventGuideEntries.eventId, eventGuideEntries.topic], set: { title: entry.title, body: entry.body, position } });
     }
   }
 

@@ -8,7 +8,7 @@ const updatedAt = () =>
     .$onUpdate(() => new Date());
 
 /** Platform-level role. Organization roles live in organization_memberships. */
-export const platformRole = pgEnum("platform_role", ["attendee", "platform_admin"]);
+export const platformRole = pgEnum("platform_role", ["attendee", "platform_admin", "platform_viewer"]);
 
 // Tables below follow the field contract of Better Auth's core models (user, session, account, verification, rateLimit).
 export const users = pgTable("users", {

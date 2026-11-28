@@ -99,6 +99,8 @@ export const commercialRecommendations = pgTable(
     narrativeSource: narrativeSource("narrative_source").notNull(),
     narrativeModel: text("narrative_model"),
     experienceId: uuid("experience_id"),
+    /** Set by a demonstration reset (scripts/demo-reset.ts): kept as history, hidden from the organizer, re-analysable. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -121,7 +123,8 @@ export const commercialRecommendations = pgTable(
       columns: [t.experienceId, t.eventId],
       foreignColumns: [experiences.id, experiences.eventId],
     }).onDelete("no action"),
-    unique("commercial_recommendations_source_kind_unique").on(t.sourceInventoryItemId, t.kind),
+    // One current recommendation per session and kind; archived ones are history.
+    uniqueIndex("commercial_recommendations_source_kind_current").on(t.sourceInventoryItemId, t.kind).where(sql`archived_at IS NULL`),
     unique("commercial_recommendations_experience_unique").on(t.experienceId),
     index("commercial_recommendations_org_idx").on(t.organizationId, t.status),
     check(

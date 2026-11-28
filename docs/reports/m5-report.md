@@ -1,0 +1,254 @@
+# M5 implementation report — Verification, Living Ticket and release
+
+| | |
+| --- | --- |
+| Milestone | M5 — Functional completeness, engineering intelligence access, verification, demo preparation, release |
+| Status | Complete. **Awaiting CTO review.** No further milestone started. |
+| Baseline | `451dbf6` (M4 approved) |
+| Report date | 2026-11-28 |
+| Paid infrastructure added | None. No Cursor credits consumed. No live AI calls in M5 (all automated tests use mocked providers). |
+| Deployment | Behind the password gate; see §9 for the verified deployment. |
+
+Related: [demo guide](../demo.md) · [ADR-0014](../adr/0014-reviewer-role-and-external-agent-adapter.md) (reviewer role,
+Cursor adapter) · [ADR-0015](../adr/0015-living-ticket.md) (Living Ticket) · [operations.md](../operations.md) ·
+[invariants.md](../invariants.md) · [security.md](../security.md) · load data [`m5/load-results.json`](m5/load-results.json) ·
+screenshots [`m5/`](m5/).
+
+---
+
+## 1. Requirements audit (product.md)
+
+| # | Requirement | Status after M5 | Where |
+| --- | --- | --- | --- |
+| P0 | Attendee discovery | ✅ | `/`, `/discover`, filters, event pages |
+| P0 | Authentication and tenant isolation | ✅ | Better Auth; composite tenant FKs; `requireOrganizationPermission`; tested |
+| P0 | Transactional ticketing | ✅ | Atomic holds, counters, state machines; load-tested (§5) |
+| P0 | Recoverable simulated payment failures | ✅ | 7 simulator scenarios, reconciliation, refunds; load-tested probes (§5) |
+| P0 | Availability-aware concierge | ✅ | Haiku with tools + deterministic fallback; signed-in only |
+| P0 | Organizer intelligence dashboard | ✅ | `/organizer`, `/organizer/intelligence` |
+| P0 | AI unmet-demand analysis | ✅ | Deterministic analysis + grounded briefs |
+| P0 | Business Action Registry | ✅ | 9 actions; one executor for UI, API and AI |
+| P0 | Governed AI draft creation and publication | ✅ | Parameter-bound, single-use approvals |
+| P0 | Meaningful automated tests | ✅ | §6 |
+| P1 | **Event companion (Living Ticket)** | ✅ **new in M5** | §2 |
+| P1 | Control Center | ✅ (+ read-only reviewers in M5) | §3 |
+| P1 | Incident detection with AI diagnosis | ✅ | M4 |
+| P1 | AI usage and cost visibility | ✅ | `/control/ai` |
+| P1 | Controlled load test | ✅ **new in M5** | §5 |
+| P2 | Real Cursor Cloud Agent investigation | ⚙️ **Prepared, off** (needs your authorization) | §4 |
+| P2 | External AI tool integration (MCP) | ❌ Not built | §10 |
+| P2 | Advanced visual effects | Partial (motion, parallax, reveal) | — |
+
+**Remaining gaps, by demonstration value** (none blocks the demo):
+
+| Priority | Gap | Demo value | Effort |
+| --- | --- | --- | --- |
+| 1 | Notify waitlisted people when the AI-proposed second session is published (in-app inbox; no email provider) | High: closes the loop for attendees, not only organizers | S–M |
+| 2 | Organizer UI for event, inventory, programme and guide editing (API-only today; programme/guide seed-only) | Medium-high | M |
+| 3 | Entry check-in (organizer scans QR, ticket → `checked_in`; the Living Ticket would show it) | Medium | M |
+| 4 | Alert channel for P0/P1 incidents (R-27) | Medium for operations, low on stage | S (needs a free channel decision) |
+| 5 | MCP server exposing the action registry to external AI tools (P2) | Medium for an AI-native story | M |
+| 6 | Password reset / email verification (needs an email provider) | Low for a demo | M |
+
+## 2. Living Ticket (pillar 03) — new
+
+The ticket page is now an event companion (ADR-0015). Server-rendered, no AI and no cost.
+
+- **Phases** from the database clock in the event's time zone: *before the event* (countdown, opening, venue),
+  *event day* (gates open time), *live* (on now, next for you, finished days collapsed), *after the event*.
+- **Your plan**: the holder's own booked experiences.
+- **Programme** by day with stages; **overlaps** with your bookings are flagged (e.g. the producer talk vs Lumi Okon).
+- **Experiences at this event**: live, expiry-aware availability; *Book*, or *Join the waitlist* when sold out (which
+  feeds unmet-demand intelligence); clash warnings before you book.
+- **On the day**: entry, getting there, accessibility, payments, food, safety, lost & found (seeded per event).
+- **Contextual tips** built only from stored data.
+- **Demo preview** (`?at=`): shows festival-day behaviour today, labelled "Preview", bounded to the event window,
+  writes nothing. Shown outside `APP_ENV=production`.
+- Data: `event_programme_slots`, `event_guide_entries` (tenant-pinned, migration 0012), seeded for Halcyon Shore
+  (14 slots, 7 guide topics) and Echo Valley.
+- Owner-only (`getTicketForUser`), tested; 6 integration tests, 1 e2e journey on desktop and mobile with axe.
+
+## 3. Engineering intelligence access
+
+### Platform administrator on Neon
+Provisioned with `pnpm platform:provision --env-file=.env.neon --role=admin` (§9 lists the actual result). The
+password was generated into `.env.neon` and never printed, logged or committed. **How to sign in:** see §11.
+
+### Read-only reviewers
+New role `platform_viewer` (ADR-0014). Every Control Center read model accepts admins and reviewers; every change
+(status, engineering agent, simulations, packages, external investigation requests, approvals) re-checks the admin
+role from the database. The UI shows *Read-only reviewer access* and hides controls; the API answers 403 regardless
+(tested per service, through the HTTP API, and in the e2e journey). Accounts: `--role=reviewer`, `--rotate`, `--revoke`.
+
+## 4. Cursor Cloud Agent integration — prepared, not enabled
+
+- Adapter for the Cursor Cloud Agents **API v1** (`POST /v1/agents`, run status from `/v1/agents/{id}/runs/{runId}`,
+  PR from `git.branches[].prUrl`), checked against Cursor's published OpenAPI document.
+- **Off by default**: needs `EXTERNAL_AGENT=cursor`, `CURSOR_API_KEY`, `CURSOR_REPOSITORY_URL`. Tests and e2e force it
+  off. **No request has ever been sent to Cursor and no credits were used.**
+- Flow when enabled: human approval (HIGH, always) → only durable intent inside the transaction (job
+  `investigation.dispatch`) → the job launches the agent outside any transaction → the maintenance pass polls the run
+  → `completed`/`failed` with the pull-request link in the Control Center. Merge stays human.
+- Spend controls: monthly run ceiling (default **1**, checked at approval and at launch); deterministic agent id
+  `bc-<packageId>` so a retried job adopts the existing run (409) instead of paying twice; permanent errors are not
+  retried. Agent prompt forbids merging, deploying, touching migrations, env files, secrets and CI.
+- Tested with a fake HTTP layer (6 unit tests) and a fake port end to end (4 integration tests).
+
+## 5. Load and concurrency (measured)
+
+`pnpm build && pnpm load:test --users=300 --duration=15 --concurrency=40`. Isolated database `gothere_load` on the
+local Docker server (the `gothere` database and Neon untouched); production build, single Node process, DB pool 10;
+gate, AI and external agent off; auth rate limits off so sign-up is not the bottleneck; simulated payments.
+Machine: AMD Ryzen 5 5600H (12 threads), 17 GB, Windows 11, PostgreSQL 17 in Docker, client on the same machine.
+
+| Scenario | Requests | Throughput | p50 | p95 | p99 | Errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| `GET /api/events` (40 concurrent) | 5,074 | 338 req/s | 116 ms | 144 ms | 168 ms | 0 |
+| `GET /api/events/:slug` | 4,786 | 319 req/s | 122 ms | 160 ms | 175 ms | 0 |
+| `GET /events/:slug` HTML (20 concurrent) | 980 | 65 req/s | 109 ms | 716 ms | 823 ms | 0 |
+| Sign-up (password hashing, 20 concurrent) | 300 | 38 /s | 433 ms | 846 ms | 1,007 ms | 0 |
+| **Flash sale: 300 buyers at once for 150 seats** — reserve | 300 | 109 req/s | 2.39 s | 2.69 s | 2.71 s | 150 × 409 sold out (expected) |
+| Flash sale — pay the 150 holds at once | 150 | 65 req/s | 2.23 s | 2.28 s | 2.29 s | 0 |
+| Sustained checkout (reserve + pay, 40 concurrent) | 699 | **45 orders/s** | 860 ms | 1.09 s | 1.24 s | 0 |
+
+**Correctness under load (from the database afterwards):** Hot Session `sold = 150 = capacity`, `reserved = 0`,
+**150 tickets, 0 oversold items, 0 sold-counter mismatches, 0 double-accepted payments, 0 unprocessed provider
+successes, 0 dead jobs**; 852 orders = 150 + 699 + 3 probes.
+
+**Failure, recovery and idempotency probes (HTTP):** the same reservation request sent twice concurrently with one
+idempotency key → one reservation; the same payment sent twice concurrently → 1 attempt, 1 order. Decline → status
+`failed`, hold kept, retry → order. Provider timeout → `unknown` → one maintenance pass → reconciled, `converted`.
+
+The first full attempt aborted mid-run with "connection refused" on the load server (its output was not captured);
+logging was added and the rerun above completed cleanly. A 20-user smoke run before it also passed every invariant.
+
+### Measured capacity vs projected production scalability
+
+| | Measured here | Projection for Vercel + Neon (not measured) |
+| --- | --- | --- |
+| What limits throughput | One Node process with 10 DB connections on a laptop; contended seats serialize on one inventory row lock (by design: correctness first) | Vercel runs many function instances; Neon pooled connections (PgBouncer). Hot-row serialization remains the ceiling for a single sold-out item |
+| Reads | ~330 req/s per process | Scales with instances; event pages are Partial Prerendered and cacheable at the edge |
+| Checkout | ~45 orders/s per process | Higher with instances until Postgres write capacity / row locks dominate; Neon free tier compute (0.25–2 CU, autosuspend) and cold starts will lower it — **a load test against Neon would spend its free-tier compute hours, so it was not run** |
+| Flash sale latency | p95 2.7 s for 300 simultaneous buyers of one item | Similar or worse (network round trips to Neon); a waiting room would be the production answer (excluded by scope) |
+
+These numbers prove correctness under contention and give an order of magnitude per process. They do not prove
+production capacity: no CDN, no network latency, client and server on one machine, no cold starts.
+
+## 6. Verification results
+
+| Gate | Result |
+| --- | --- |
+| typecheck, lint, boundaries (225 modules, 0 violations), `drizzle-kit check` (no drift) | Pass |
+| Vitest unit | **61 / 61** |
+| Vitest integration (real PostgreSQL) | **161 / 161** (18 files) |
+| Seed twice | Pass (idempotent) |
+| Build | Pass |
+| Playwright e2e (desktop + mobile, axe WCAG 2.1 AA, CI mode, production build) | **56 passed**, 16 skipped by design, 0 failed (after fixing two test issues, §10) |
+| `pnpm audit --prod --audit-level high` | Pass (1 moderate advisory, no high/critical) |
+| Load and concurrency | §5 |
+
+New tests in M5: `living-ticket` (6), `platform-reviewer` (3), `external-agent` (4 integration + 6 unit),
+`demo-reset` (2), e2e `living-ticket.spec.ts` (Living Ticket journey with a festival-day preview; reviewer journey).
+
+### Overselling, payments, recovery, idempotency, tenant isolation
+Covered by the existing integration suites (reservations, payments, payment-reconciliation, database-invariants,
+organization-authorization, governed-actions), all green, **plus** the HTTP load probes above. Tenant isolation
+additionally covers the new programme and guide tables (composite FKs, tested).
+
+### Security review (M5 changes)
+- Reviewer role: read-only by construction; tested on every write path.
+- External agent: off by default; credentials server-only; no network call inside transactions; idempotent launch;
+  monthly ceiling; provider URLs restricted to https.
+- Living Ticket: owner-only; `?at` bounded and presentation-only.
+- Platform credentials: generated into the git-ignored `.env.neon`, never printed or committed; not on Vercel.
+- Unchanged and re-verified on the deployment: gate fail-closed, CSP, HSTS, nosniff, frame-ancestors none.
+- Risk register: R-29 to R-32 added.
+
+### Accessibility, mobile, performance, visual quality
+- axe (WCAG 2.1 AA, serious/critical) runs in every e2e journey on desktop and mobile, including the Living Ticket
+  (before and during the event) and the reviewer Control Center.
+- Living Ticket on mobile: ticket first (what you show at the gate), companion below; desktop: sticky ticket beside
+  the companion. Accordions are native `<details>` (keyboard and screen-reader friendly); "now" is `aria-current`.
+- Page metrics (production build, local, desktop, no CDN; indicative): `/` TTFB 43 ms, LCP 780 ms (hero photo), CLS 0.002; `/discover` LCP 236 ms; event page LCP 280 ms; `/sign-in` LCP 220 ms; ~213–227 KB JS per page; CLS ≤ 0.002 everywhere.
+- Visual review of the three interfaces: see §7 and the screenshots.
+
+## 7. Visual review
+
+| | Desktop | Mobile |
+| --- | --- | --- |
+| Living Ticket, before the event | ![](m5/desktop-living-ticket-before.jpg) | ![](m5/mobile-living-ticket-before.jpg) |
+| Living Ticket, festival-day preview | ![](m5/desktop-living-ticket-live.jpg) | ![](m5/mobile-living-ticket-live.jpg) |
+| Control Center as a reviewer | ![](m5/desktop-control-reviewer.jpg) | ![](m5/mobile-control-reviewer.jpg) |
+
+- **Attendee** (immersive, editorial): the Living Ticket keeps the paper-ticket card (photo, dashed tear line, QR) and
+  adds a quiet companion in the same type system; lime marks your bookings, violet marks "live", amber marks clashes.
+  Adjusted during review: Now/Next markers only on the day; finished days collapse during the event; "On now" tip.
+- **Organizer** (structured, commercial): unchanged since the M3/M4 review; checked in the e2e journeys (desktop and
+  mobile) with axe; screenshots in [m3/](m3/).
+- **Control Center** (technical, dense): reviewer notice, controls removed rather than disabled, status shown as text;
+  package panel states whether an external agent is connected.
+- Not changed, by your earlier decision: existing imagery.
+
+## 8. Demo preparation
+
+- [docs/demo.md](../demo.md): exact URLs, accounts, password sources and step-by-step for every feature, before/after
+  checklists.
+- **Sunset Sessions scenario preserved and repeatable:** on Neon it had already been run to completion (recommendation
+  published, AI-created second session live, 1 live order). `pnpm demo:reset --env-file=.env.neon` archives that
+  run without deleting anything (recommendation history, archived experience with closed sales, orders, approvals
+  and audit untouched) so *Run demand analysis* recreates the opportunity from the same signals. Found and fixed while
+  testing it: the second run would have failed on the reused draft slug.
+
+## 9. Release
+
+_filled after commit, push and deployment verification_
+
+## 10. Limitations
+
+- **External agent**: prepared and tested against Cursor's published contract with fakes only; no live run, so the
+  first real run may surface API details (v1 is in public beta). Cost is bounded by run count, not currency.
+- **Load**: measured on one laptop process; production capacity on Vercel + Neon is a projection (§5). The flash sale
+  is correct but slow at the head of the queue (p95 2.7 s for 300 simultaneous buyers); no waiting room (out of scope).
+- **Living Ticket**: no push notifications, no programme-change feed, no organizer editor for programme and guide
+  (seeded), no check-in; the QR code is display-only.
+- **Waitlist** still sends nothing (no email provider); it feeds demand intelligence only.
+- **Reviewers** see the same operational data as admins (sanitized; fictional on the preview).
+- **Detection** remains pull-based without an alert channel (R-27); browser errors are not collected.
+- Payment **failure scenarios** are off on the deployed preview (simulator default); they are demonstrated locally.
+- The access-gate e2e test was timing-sensitive on this machine (typing before the streamed form hydrated); the test now
+  waits for the page to settle. A real user typing in the first instant could see the field cleared once; not
+  reproduced by hand.
+- Unchanged from earlier milestones: no password reset/email verification, Unsplash hotlinking (R-17), CSP allows
+  inline scripts (PPR).
+
+## 11. What you need to do
+
+**Before presenting**
+
+1. **Find the credentials** (all in `E:\gothere\.env.neon`, git-ignored; open it in an editor):
+   - `PLATFORM_ADMIN_PASSWORD` → sign in at https://gothere.mihaic.me/sign-in as **admin@control.gothere.test**, then
+     open https://gothere.mihaic.me/control.
+   - `PLATFORM_REVIEWER_PASSWORD` → **reviewer@control.gothere.test** (read-only Control Center), for reviewers.
+   - `SEED_DEMO_PASSWORD` → attendees `maya@attendee.gothere.test`, `luca@attendee.gothere.test`; organizers
+     `irina@tidal.gothere.test` (owner), `radu@tidal.gothere.test` (analyst), `sam@northlight.gothere.test` (other tenant).
+   - Site gate: the `SITE_ACCESS_PASSWORD` you set on Vercel (not stored anywhere I can read; if lost, set a new one in
+     Vercel → Settings → Environment Variables → Production and redeploy).
+2. **Decide whether to reset the Sunset Sessions scenario on Neon.** It currently shows your completed run
+   (recommendation published, second session live, 1 live order) — itself a good demonstration of actual-vs-estimated
+   attribution. To show the loop from the start: `pnpm demo:reset --env-file=.env.neon` (archives, deletes nothing).
+3. Follow [docs/demo.md](../demo.md).
+
+**Decisions**
+
+4. **Cursor Cloud Agent trial**: authorize or not. If yes: create a repository-scoped Cursor API key, set
+   `EXTERNAL_AGENT=cursor`, `CURSOR_API_KEY` (Sensitive), `CURSOR_REPOSITORY_URL`, optionally
+   `EXTERNAL_AGENT_MONTHLY_RUN_LIMIT` (default 1) on Vercel Production and redeploy; each run still needs a person's
+   approval in the Control Center ([operations.md](../operations.md#external-coding-agent-cursor-cloud-agents-prepared-off)).
+5. **Payment failure scenarios on the deployed preview**: keep off (default) or set `PAYMENT_SIMULATOR_SCENARIOS=enabled`.
+6. **Gate removal**: keep the site gated (as instructed) until you sign off; then `SITE_ACCESS=open`.
+7. Which gap to build next (§1): I recommend the waitlist notification (highest demonstration value).
+
+**Hygiene**
+
+8. Share reviewer credentials privately; afterwards rotate: `pnpm platform:provision --env-file=.env.neon --role=reviewer --rotate`
+   (or `--revoke`), and set a new gate password if it was shared widely.

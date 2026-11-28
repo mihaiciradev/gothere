@@ -8,7 +8,7 @@ export type SeedUser = {
   key: string;
   name: string;
   email: string;
-  platformRole: "attendee" | "platform_admin";
+  platformRole: "attendee" | "platform_admin" | "platform_viewer";
   password: "demo" | "admin";
 };
 
@@ -19,6 +19,8 @@ export const seedUsers: SeedUser[] = [
   { key: "radu", name: "Radu Petrescu", email: "radu@tidal.gothere.test", platformRole: "attendee", password: "demo" },
   { key: "sam", name: "Sam Okafor", email: "sam@northlight.gothere.test", platformRole: "attendee", password: "demo" },
   { key: "ops", name: "Platform Operations", email: "ops@control.gothere.test", platformRole: "platform_admin", password: "admin" },
+  // Read-only Control Center reviewer; like the admin, only seeded locally / in tests (deployed: platform:provision).
+  { key: "viewer", name: "Control Reviewer", email: "viewer@control.gothere.test", platformRole: "platform_viewer", password: "admin" },
 ];
 
 export type SeedOrganization = {
@@ -74,7 +76,46 @@ export type SeedEvent = {
   heroImageCredit: string;
   admissions: SeedInventory[];
   experiences: SeedExperience[];
+  /** Living ticket (M5): published programme and practical guide. */
+  programme?: SeedSlot[];
+  guide?: SeedGuide[];
 };
+
+export type SeedSlot = { title: string; stage: string; kind?: "performance" | "talk" | "gates" | "info"; startsAt: string; endsAt: string; description?: string };
+export type SeedGuide = {
+  topic: "entry" | "getting_there" | "accessibility" | "payments" | "safety" | "lost_and_found" | "food";
+  title: string;
+  body: string;
+};
+
+/** Halcyon Shore programme: invented artists, local time Europe/Bucharest (+03:00 in July). */
+const halcyonProgramme: SeedSlot[] = [
+  { title: "Gates open", stage: "Main Gate", kind: "gates", startsAt: "2027-07-09T14:00:00+03:00", endsAt: "2027-07-09T15:00:00+03:00", description: "Wristband exchange and bag check." },
+  { title: "Marisol Vey", stage: "Dune Stage", startsAt: "2027-07-09T16:00:00+03:00", endsAt: "2027-07-09T17:30:00+03:00" },
+  { title: "Coastline Static", stage: "Reed Stage", startsAt: "2027-07-09T18:00:00+03:00", endsAt: "2027-07-09T19:30:00+03:00" },
+  { title: "Oren Hale b2b Juno Tal", stage: "Dune Stage", startsAt: "2027-07-09T21:00:00+03:00", endsAt: "2027-07-09T23:30:00+03:00" },
+  { title: "Saltwater Assembly (live)", stage: "Tide Stage", startsAt: "2027-07-10T00:00:00+03:00", endsAt: "2027-07-10T02:00:00+03:00" },
+  { title: "Gates open", stage: "Main Gate", kind: "gates", startsAt: "2027-07-10T13:00:00+03:00", endsAt: "2027-07-10T14:00:00+03:00" },
+  { title: "Lumi Okon", stage: "Reed Stage", startsAt: "2027-07-10T14:30:00+03:00", endsAt: "2027-07-10T16:00:00+03:00" },
+  { title: "Teodor Brand", stage: "Dune Stage", startsAt: "2027-07-10T17:00:00+03:00", endsAt: "2027-07-10T19:00:00+03:00" },
+  { title: "Nadia Reyes", stage: "Tide Stage", startsAt: "2027-07-10T20:00:00+03:00", endsAt: "2027-07-10T22:00:00+03:00" },
+  { title: "Halcyon All-Night Closing", stage: "Dune Stage", startsAt: "2027-07-10T23:00:00+03:00", endsAt: "2027-07-11T05:30:00+03:00", description: "Sunrise finish facing the water." },
+  { title: "Gates open", stage: "Main Gate", kind: "gates", startsAt: "2027-07-11T13:00:00+03:00", endsAt: "2027-07-11T14:00:00+03:00" },
+  { title: "Kestrel & The Low Sun", stage: "Reed Stage", startsAt: "2027-07-11T16:00:00+03:00", endsAt: "2027-07-11T17:30:00+03:00" },
+  { title: "Ines Calder", stage: "Dune Stage", startsAt: "2027-07-11T20:00:00+03:00", endsAt: "2027-07-11T22:00:00+03:00" },
+  { title: "Last light: Marisol Vey (extended)", stage: "Tide Stage", startsAt: "2027-07-11T23:00:00+03:00", endsAt: "2027-07-12T05:00:00+03:00" },
+];
+
+const halcyonGuide: SeedGuide[] = [
+  { topic: "entry", title: "Entry", body: "Show this QR code at the Main Gate to exchange it for a wristband. Bags are checked; bring photo ID. Re-entry is allowed with the wristband." },
+  { topic: "getting_there", title: "Getting there", body: "Festival shuttles run every 20 minutes from Constanța railway station between 12:00 and 06:30. Parking at the dunes is limited and must be booked separately." },
+  { topic: "accessibility", title: "Accessibility", body: "Raised viewing platforms at the Dune and Reed stages, step-free routes on boardwalks, and a quiet tent next to the medical point. Companion tickets are free on request." },
+  { topic: "payments", title: "Payments", body: "The site is cashless: cards and phones are accepted at every bar and kitchen. Top-up points sit next to each stage." },
+  { topic: "food", title: "Food and water", body: "Free drinking water at every stage. The beach kitchen and the Driftwood Pavilion serve until 04:00; vegetarian and vegan options at every stall." },
+  { topic: "safety", title: "Safety", body: "The medical point is behind the Reed Stage. Swimming is not permitted after dark. Ask any steward in a yellow vest for help." },
+  { topic: "lost_and_found", title: "Lost and found", body: "Lost property is held at the Info Point by the Main Gate until 30 days after the festival." },
+];
+
 
 export const seedEvents: SeedEvent[] = [
   {
@@ -149,6 +190,8 @@ export const seedEvents: SeedEvent[] = [
         inventory: { name: "Chef's Table · Friday", priceMinor: 9500, capacity: 40, maxPerOrder: 2 },
       },
     ],
+    programme: halcyonProgramme,
+    guide: halcyonGuide,
   },
   {
     organization: "tidal-assembly",
@@ -250,6 +293,15 @@ export const seedEvents: SeedEvent[] = [
         imageCredit: credit("Josh"),
         inventory: { name: "Ridge Hike", priceMinor: 2000, capacity: 60, maxPerOrder: 4 },
       },
+    ],
+    programme: [
+      { title: "Gates open", stage: "Farm Gate", kind: "gates", startsAt: "2027-09-03T16:00:00+03:00", endsAt: "2027-09-03T17:00:00+03:00" },
+      { title: "The Hollow Pines", stage: "Ridge Stage", startsAt: "2027-09-03T19:00:00+03:00", endsAt: "2027-09-03T20:30:00+03:00" },
+      { title: "Vera Doma", stage: "Ridge Stage", startsAt: "2027-09-04T20:00:00+03:00", endsAt: "2027-09-04T21:30:00+03:00" },
+    ],
+    guide: [
+      { topic: "entry", title: "Entry", body: "Show this QR code at the Farm Gate. Campers check in at the camping desk next to it." },
+      { topic: "getting_there", title: "Getting there", body: "A shuttle leaves Cluj-Napoca central station every hour from 14:00 on Friday." },
     ],
   },
   {

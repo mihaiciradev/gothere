@@ -38,6 +38,9 @@ export default defineConfig({
             ANTHROPIC_API_KEY: "",
             AI_MODEL_FAST: "",
             AI_MONTHLY_BUDGET_MINOR: "",
+            // The external coding agent is never live in tests (credits); integration tests inject a fake port.
+            EXTERNAL_AGENT: "off",
+            CURSOR_API_KEY: "",
           },
         },
       },

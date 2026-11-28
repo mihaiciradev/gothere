@@ -18,11 +18,17 @@ export {
   statusChangeSchema,
 } from "./incidents";
 export {
+  DISPATCH_INVESTIGATION_JOB,
   type Attribution,
+  type ExternalAgentPort,
+  agentPrompt,
+  dispatchInvestigation,
+  externalRunsThisMonth,
   generateInvestigationPackage,
   getInvestigationPackage,
   markDispatchRequested,
   recordDispatchOutcome,
+  syncExternalInvestigations,
 } from "./investigations";
 export { type OperationalEventInput, type RecordedEvent, incidentFingerprint, recordOperationalEvent, refreshImpact } from "./recorder";
 export { type DiagnosticReport, buildDiagnosticReport, renderReportMarkdown } from "./report";

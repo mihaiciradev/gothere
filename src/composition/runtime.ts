@@ -1,7 +1,17 @@
 import { type Database, getDb } from "@/infrastructure/db/client";
 import { serverEnv, simulatorScenariosEnabled } from "@/infrastructure/env";
 import { logger } from "@/infrastructure/logging/logger";
-import { detectAnomalies, reportReservationExpiryFailure, reportStageFailure } from "@/modules/incidents";
+import { ExternalAgentError, externalAgentClient, externalAgentStatus } from "@/infrastructure/external-agent";
+import {
+  DISPATCH_INVESTIGATION_JOB,
+  type ExternalAgentPort,
+  detectAnomalies,
+  dispatchInvestigation,
+  recordDispatchOutcome,
+  reportReservationExpiryFailure,
+  reportStageFailure,
+  syncExternalInvestigations,
+} from "@/modules/incidents";
 import { type JobHandlers, type RunSummary, runDueJobs } from "@/modules/operations";
 import {
   type PaymentDeps,
@@ -22,9 +32,25 @@ export function paymentDeps(db: Database = getDb()): PaymentDeps {
   return { provider: createSimulatorProvider(db), allowScenarios: simulatorScenariosEnabled(serverEnv()) };
 }
 
-export function jobHandlers(db: Database, webhookSecret: string): JobHandlers {
+/** The external coding agent (Cursor) when configured and authorized via env; null otherwise (ADR-0014). */
+export function externalAgentPort(): ExternalAgentPort | null {
+  const client = externalAgentClient();
+  if (!client) return null;
+  return { ...client, isPermanentError: (error) => error instanceof ExternalAgentError && error.permanent };
+}
+
+export function jobHandlers(db: Database, webhookSecret: string, agent: ExternalAgentPort | null = externalAgentPort()): JobHandlers {
   const provider = createSimulatorProvider(db);
   return {
+    [DISPATCH_INVESTIGATION_JOB]: async (payload) => {
+      const status = externalAgentStatus();
+      if (!agent || !status.configured) {
+        // Disabled after approval: record that nothing ran rather than retrying into a dead job.
+        await recordDispatchOutcome(db, String(payload.packageId), { status: "failed", executor: "not-configured" });
+        return;
+      }
+      await dispatchInvestigation(db, agent, String(payload.packageId), { monthlyRunLimit: status.monthlyRunLimit });
+    },
     [SIMULATOR_DELIVERY_JOB]: (payload) => deliverSimulatorNotification(db, webhookSecret, payload),
     [REFUND_JOB]: async (payload) => {
       await processSimulatedRefund(db, provider, String(payload.attemptId));
@@ -71,6 +97,8 @@ export async function runOperationsCycle(db: Database = getDb(), options: { jobL
   const jobs = await stage("jobs.run", () =>
     runDueJobs(db, jobHandlers(db, serverEnv().PAYMENT_WEBHOOK_SECRET), { limit: options.jobLimit ?? 25 }),
   );
+  const agent = externalAgentPort();
+  if (agent) await stage("investigations.sync", () => syncExternalInvestigations(db, agent));
   // Last: scan for conditions no request reports (counter drift, stuck provider successes, dead jobs).
   const anomalies = await stage("incidents.detect", () => detectAnomalies(db));
   return { expiredReservations, payments, jobs, anomalies, failedStages };

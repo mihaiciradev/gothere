@@ -6,3 +6,4 @@ export * from "./audit";
 export * from "./operations";
 export * from "./intelligence";
 export * from "./engineering";
+export * from "./companion";

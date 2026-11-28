@@ -1,0 +1,157 @@
+{
+  "measuredAt": "2026-11-28T16:27:46.724Z",
+  "machine": {
+    "cpus": 12,
+    "cpuModel": "AMD Ryzen 5 5600H with Radeon Graphics         ",
+    "memoryGb": 17,
+    "platform": "win32 10.0.26300",
+    "node": "v24.22.3"
+  },
+  "config": {
+    "users": 300,
+    "durationSeconds": 15,
+    "concurrency": 40,
+    "dbPoolMaxPerProcess": 10,
+    "server": "next start (single Node process)",
+    "database": "PostgreSQL 17 in local Docker"
+  },
+  "reads": {
+    "GET /api/events": {
+      "requests": 5074,
+      "rps": 338.3,
+      "p50": 115.8,
+      "p95": 144.3,
+      "p99": 168.4,
+      "max": 262.5,
+      "byStatus": {
+        "200": 5074
+      }
+    },
+    "GET /api/events/:slug": {
+      "requests": 4786,
+      "rps": 319.1,
+      "p50": 121.8,
+      "p95": 159.5,
+      "p99": 174.7,
+      "max": 203.1,
+      "byStatus": {
+        "200": 4786
+      }
+    },
+    "GET /events/:slug (HTML)": {
+      "requests": 980,
+      "rps": 65.3,
+      "p50": 108.6,
+      "p95": 715.7,
+      "p99": 822.7,
+      "max": 1187.5,
+      "byStatus": {
+        "200": 980
+      }
+    }
+  },
+  "signups": {
+    "requests": 300,
+    "rps": 37.8,
+    "p50": 433,
+    "p95": 846.2,
+    "p99": 1006.7,
+    "max": 1012.3,
+    "byStatus": {
+      "200": 300
+    }
+  },
+  "flashSale": {
+    "buyers": 300,
+    "seats": 150,
+    "reserve": {
+      "requests": 300,
+      "rps": 109.3,
+      "p50": 2391.7,
+      "p95": 2690.7,
+      "p99": 2706.4,
+      "max": 2707.4,
+      "byStatus": {
+        "201": 150,
+        "409": 150
+      }
+    },
+    "pay": {
+      "requests": 150,
+      "rps": 65,
+      "p50": 2230.4,
+      "p95": 2279,
+      "p99": 2292.3,
+      "max": 2300.1,
+      "byStatus": {
+        "201": 150
+      }
+    },
+    "reservationsGranted": 150
+  },
+  "checkout": {
+    "requests": 699,
+    "rps": 45,
+    "p50": 859.8,
+    "p95": 1090.5,
+    "p99": 1244.7,
+    "max": 1405.1,
+    "byStatus": {
+      "201": 699
+    },
+    "completedOrders": 699,
+    "ordersPerSecond": 45
+  },
+  "recovery": {
+    "idempotentReplay": {
+      "statuses": [
+        201,
+        201
+      ],
+      "sameReservation": true,
+      "paymentStatuses": [
+        201,
+        201
+      ],
+      "reservationId": "e2cada95-682c-4942-935d-d80d8b0f285e",
+      "db": {
+        "orders": 1,
+        "attempts": 1
+      }
+    },
+    "declineThenRetry": {
+      "declined": "failed",
+      "retried": 201,
+      "reservationId": "25b861b2-0f9f-4492-91d9-fc704d0da842",
+      "reservation": "converted"
+    },
+    "timeoutThenReconcile": {
+      "firstResponse": "unknown",
+      "reservationId": "21475e7b-080b-4661-9c6d-0d831c7b2f5d",
+      "afterMaintenance": "converted"
+    }
+  },
+  "invariants": {
+    "items": [
+      {
+        "name": "General",
+        "capacity": 1000000,
+        "reserved": 0,
+        "sold": 1401
+      },
+      {
+        "name": "Hot Session",
+        "capacity": 150,
+        "reserved": 0,
+        "sold": 150
+      }
+    ],
+    "oversold_items": 0,
+    "hot_tickets": 150,
+    "sold_counter_mismatches": 0,
+    "double_accepted": 0,
+    "orders": 852,
+    "unprocessed_successes": 0,
+    "dead_jobs": 0
+  }
+}
