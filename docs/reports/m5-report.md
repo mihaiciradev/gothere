@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Milestone | M5 — Functional completeness, engineering intelligence access, verification, demo preparation, release |
-| Status | Complete. **Awaiting CTO review.** No further milestone started. |
+| Status | Complete, pushed and deployed (CI green). **Awaiting CTO review.** No further milestone started. |
 | Baseline | `451dbf6` (M4 approved) |
 | Report date | 2026-11-28 |
 | Paid infrastructure added | None. No Cursor credits consumed. No live AI calls in M5 (all automated tests use mocked providers). |
@@ -201,7 +201,16 @@ additionally covers the new programme and guide tables (composite FKs, tested).
 
 ## 9. Release
 
-_filled after commit, push and deployment verification_
+| Step | Result |
+| --- | --- |
+| Neon | Migrations 0012–0013 applied as `gothere_migrator` (runtime grants re-applied); seed re-run (adds programme and guide; idempotent, no admin seeded); role check passed on direct and pooled connections |
+| Platform accounts on Neon | `admin@control.gothere.test` (platform_admin) and `reviewer@control.gothere.test` (platform_viewer) created; passwords generated into `.env.neon` only |
+| Commit | `ab2d8b3` "Add living ticket, read-only reviewers and M5 verification" (this report's final numbers in a follow-up docs commit) |
+| CI | Passed on `ab2d8b3` (typecheck, lint, boundaries, unit, integration, drift, seed twice, build, Playwright, audit): https://github.com/mihaiciradev/gothere/actions/runs/46166347173 |
+| Vercel production | Ready, aliased to https://gothere.mihaic.me |
+| Checked from outside | `/`, `/tickets`, `/control` → 303 to `/access`; `/api/events` and `POST /api/control/simulations` → 401 (gate); `/privacy` 200; cron → its own "Invalid operations credentials"; webhook → "Invalid notification signature"; CSP, HSTS, nosniff, `X-Frame-Options: DENY` present |
+| Not checked by me | Anything behind the gate on the deployment (I do not use the gate password). Please sign in as the admin and the reviewer once (§11). |
+| Site stays password-protected | Yes |
 
 ## 10. Limitations
 
