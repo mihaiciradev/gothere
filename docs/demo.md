@@ -27,9 +27,12 @@ channel. Rotate afterwards: a new gate password in Vercel, `pnpm platform:provis
 
 ## 2. Before each demonstration (2 minutes)
 
-1. **Reset the commercial-intelligence scenario** if it was already run (the recommendation shows "published"):
-   `pnpm demo:reset --env-file=.env.neon`. Nothing is deleted: the previous recommendation, the AI-created second
-   session (archived, sales closed), its orders and approvals stay as history; the opportunity can be created again.
+1. **Reset the commercial-intelligence scenario** immediately before recording (from `E:\gothere`):
+   - `pnpm demo:reset --env-file=.env.neon` — **dry run**: prints what would be archived, changes nothing.
+   - `pnpm demo:reset --env-file=.env.neon --confirm` — applies it, then prints the state before and after
+     (`after.currentRecommendations` must be `[]`).
+   Nothing is deleted: the previous recommendation, the AI-created second session (archived, sales closed), its orders,
+   approvals and audit stay as history. Details and safety guarantees: [operations.md § Demo reset](operations.md#demo-reset).
 2. Use a private browser window per persona (attendee, organizer, Control Center) so sessions do not mix.
 3. Optional: in the Control Center, resolve old simulated incidents so the list starts clean.
 
@@ -102,5 +105,5 @@ Run `pnpm dev` with Docker Postgres (`pnpm db:up && pnpm db:migrate && pnpm db:s
 
 ## 7. After the demonstration
 
-- `pnpm demo:reset --env-file=.env.neon` to make the scenario repeatable again.
+- Nothing required: reset again (dry run, then `--confirm`) before the next recording.
 - Rotate the gate password and reviewer credentials if they were shared widely.

@@ -222,6 +222,29 @@ Enabling spends Cursor credits and needs the CTO's explicit authorization. To en
 
 To disable: set `EXTERNAL_AGENT=off` (queued dispatches then record "failed, not configured").
 
+## Demo reset
+
+Restores the Sunset Sessions commercial-intelligence scenario so the closed loop (analysis → AI draft → approval →
+publication → attributed sales) can be shown again. Run it immediately before a recording.
+
+```bash
+pnpm demo:reset --env-file=.env.neon             # dry run: what would be archived; changes nothing
+pnpm demo:reset --env-file=.env.neon --confirm   # apply; prints before / result / after
+pnpm demo:reset [--confirm]                      # same against the local Docker database
+```
+
+| Guarantee | How |
+| --- | --- |
+| Never production | Refuses `APP_ENV=production`; a non-local database only with an explicitly named env file |
+| Nothing is deleted | Current recommendation gets `archived_at` (history, hidden from organizers); the experience the agent created is `archived` (slug freed for the next draft) and its inventory `closed`; tickets sold stay valid; orders, payments, approvals and audit untouched |
+| Atomic and audited | One transaction; audit record `demo.scenario_reset` with counts and previous statuses |
+| Pending approvals are harmless | A publication still waiting for approval fails when approved (it requires a draft) |
+| Repeatable | With nothing current it archives nothing; tested twice in a row (`demo-reset` integration tests) |
+| Manual experiences untouched | Only `origin = 'ai_recommendation'` experiences are archived |
+
+Afterwards: sign in as `irina@tidal.gothere.test` → Organizer → Intelligence → **Run demand analysis**: the open
+Sunset Sessions opportunity reappears with the same evidence. Previous runs remain visible in the audit trail.
+
 ## Load testing (M5)
 
 `pnpm build && pnpm load:test [--users=300 --duration=15 --concurrency=40]` creates a separate `gothere_load` database on

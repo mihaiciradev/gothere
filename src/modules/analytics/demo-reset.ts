@@ -44,3 +44,28 @@ export async function resetRecommendationScenario(db: Database, sourceInventoryI
     return { archivedRecommendations: current.length, archivedExperiences: archived.length, previousStatuses: current.map((r) => r.status) };
   });
 }
+
+/** Read-only preview of what `resetRecommendationScenario` would archive (the reset script's dry run). */
+export async function previewRecommendationScenario(db: Database, sourceInventoryItemId: string) {
+  const current = await db
+    .select({ id: commercialRecommendations.id, status: commercialRecommendations.status, experienceId: commercialRecommendations.experienceId })
+    .from(commercialRecommendations)
+    .where(and(eq(commercialRecommendations.sourceInventoryItemId, sourceInventoryItemId), isNull(commercialRecommendations.archivedAt)));
+  const experienceIds = current.map((r) => r.experienceId).filter((id): id is string => id !== null);
+  const affected = experienceIds.length
+    ? await db.execute<{ title: string; status: string; origin: string; tickets: number; pending_requests: number }>(sql`
+        SELECT ex.title, ex.status::text, ex.origin::text,
+          (SELECT count(*)::int FROM tickets t JOIN inventory_items ii ON ii.id = t.inventory_item_id WHERE ii.experience_id = ex.id) AS tickets,
+          (SELECT count(*)::int FROM action_requests ar WHERE ar.status = 'pending_approval' AND ar.params->>'experienceId' = ex.id::text) AS pending_requests
+        FROM experiences ex WHERE ex.id IN (${sql.join(experienceIds.map((id) => sql`${id}::uuid`), sql`, `)})`)
+    : { rows: [] };
+  const archived = await db
+    .select({ id: commercialRecommendations.id })
+    .from(commercialRecommendations)
+    .where(and(eq(commercialRecommendations.sourceInventoryItemId, sourceInventoryItemId), sql`${commercialRecommendations.archivedAt} IS NOT NULL`));
+  return {
+    currentRecommendations: current.map((r) => r.status),
+    experiences: affected.rows,
+    previouslyArchivedRuns: archived.length,
+  };
+}

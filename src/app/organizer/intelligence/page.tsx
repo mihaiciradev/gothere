@@ -81,9 +81,9 @@ async function Intelligence({ searchParams }: { searchParams: SearchParams }) {
         {searches.length === 0 ? (
           <p className="mt-4 text-sm text-graphite-500">None recorded.</p>
         ) : (
-          <ul className="mt-4 grid gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-4 grid border-t border-l border-border sm:grid-cols-2 lg:grid-cols-3">
             {searches.map((s) => (
-              <li key={s.query} className="flex items-baseline justify-between gap-4 bg-raised px-4 py-3">
+              <li key={s.query} className="flex items-baseline justify-between gap-4 border-r border-b border-border bg-raised px-4 py-3">
                 <span className="truncate">“{s.query}”</span>
                 <span className="tabular text-sm text-graphite-500">{s.people} people</span>
               </li>

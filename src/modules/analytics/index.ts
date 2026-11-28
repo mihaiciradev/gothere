@@ -41,4 +41,4 @@ export {
   soldOutViewSchema,
   subjectKey,
 } from "./signals";
-export { resetRecommendationScenario } from "./demo-reset";
+export { previewRecommendationScenario, resetRecommendationScenario } from "./demo-reset";

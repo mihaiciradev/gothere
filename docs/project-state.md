@@ -40,8 +40,8 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 - Cursor Cloud Agents v1 adapter, prepared and off (ADR-0014): durable job outside transactions, idempotent launch,
   monthly run ceiling, status sync with PR link.
 - Isolated load test (`pnpm load:test`): 300 buyers / 150 seats → exactly 150 sold, 0 oversold; ~45 orders/s per process.
-- Repeatable demo: `pnpm demo:reset` archives a completed Sunset Sessions run without deleting anything; demo guide.
-- Quality: 222 Vitest tests (61 unit, 161 integration), Playwright desktop + mobile with axe.
+- Repeatable demo: `pnpm demo:reset` (dry run; `--confirm` to apply) archives a completed Sunset Sessions run without deleting anything; demo guide and manual testing instructions.
+- Quality: 224 Vitest tests (61 unit, 163 integration), Playwright desktop + mobile with axe.
 
 ## Pre-M4 readiness (2026-11-28)
 
@@ -70,7 +70,7 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 ## Open decisions for the CTO
 
 - Whether to authorize a Cursor Cloud Agent trial (credits, repository-scoped key).
-- Whether to reset the Sunset Sessions scenario on Neon before presenting (`pnpm demo:reset --env-file=.env.neon`).
+- Sunset Sessions on Neon stays as is (CTO decision); reset immediately before the final recording: dry run, then `pnpm demo:reset --env-file=.env.neon --confirm`.
 - Whether to enable simulator failure scenarios on the deployed preview.
 - When to remove the access gate.
 

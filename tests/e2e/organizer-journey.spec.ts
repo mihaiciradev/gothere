@@ -58,9 +58,9 @@ async function audit(page: Page) {
 
 async function shot(page: Page, info: TestInfo, name: string) {
   if (!process.env.CAPTURE) return;
-  mkdirSync("docs/reports/m3", { recursive: true });
+  mkdirSync(process.env.CAPTURE_DIR ?? "docs/reports/m3", { recursive: true });
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `docs/reports/m3/${info.project.name}-${name}.jpg`, fullPage: true, type: "jpeg", quality: 78 });
+  await page.screenshot({ path: `${process.env.CAPTURE_DIR ?? "docs/reports/m3"}/${info.project.name}-${name}.jpg`, fullPage: true, type: "jpeg", quality: 78 });
 }
 
 const cleanup: string[] = [];

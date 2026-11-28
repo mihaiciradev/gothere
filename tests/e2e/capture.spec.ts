@@ -11,7 +11,7 @@ test.describe("capture", () => {
 
   test("interface screenshots", async ({ page, baseURL }, info) => {
     test.setTimeout(120_000);
-    const dir = "docs/reports/m2";
+    const dir = process.env.CAPTURE_DIR ?? "docs/reports/m2";
     mkdirSync(dir, { recursive: true });
     const shot = async (name: string, fullPage = false) => {
       await page.waitForLoadState("networkidle");

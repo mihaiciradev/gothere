@@ -9,7 +9,7 @@
 | Paid infrastructure added | None. No Cursor credits consumed. No live AI calls in M5 (all automated tests use mocked providers). |
 | Deployment | Behind the password gate; see §9 for the verified deployment. |
 
-Related: [demo guide](../demo.md) · [ADR-0014](../adr/0014-reviewer-role-and-external-agent-adapter.md) (reviewer role,
+Related: [demo guide](../demo.md) · [manual testing instructions](../manual-testing.md) · [ADR-0014](../adr/0014-reviewer-role-and-external-agent-adapter.md) (reviewer role,
 Cursor adapter) · [ADR-0015](../adr/0015-living-ticket.md) (Living Ticket) · [operations.md](../operations.md) ·
 [invariants.md](../invariants.md) · [security.md](../security.md) · load data [`m5/load-results.json`](m5/load-results.json) ·
 screenshots [`m5/`](m5/).
@@ -140,7 +140,7 @@ production capacity: no CDN, no network latency, client and server on one machin
 | --- | --- |
 | typecheck, lint, boundaries (225 modules, 0 violations), `drizzle-kit check` (no drift) | Pass |
 | Vitest unit | **61 / 61** |
-| Vitest integration (real PostgreSQL) | **161 / 161** (18 files) |
+| Vitest integration (real PostgreSQL) | **163 / 163** (18 files) |
 | Seed twice | Pass (idempotent) |
 | Build | Pass |
 | Playwright e2e (desktop + mobile, axe WCAG 2.1 AA, CI mode, production build) | **56 passed**, 16 skipped by design, 0 failed (after fixing two test issues, §10) |
@@ -148,7 +148,7 @@ production capacity: no CDN, no network latency, client and server on one machin
 | Load and concurrency | §5 |
 
 New tests in M5: `living-ticket` (6), `platform-reviewer` (3), `external-agent` (4 integration + 6 unit),
-`demo-reset` (2), e2e `living-ticket.spec.ts` (Living Ticket journey with a festival-day preview; reviewer journey).
+`demo-reset` (4: loop → reset → loop again, history kept, repeatable, pending approval harmless), e2e `living-ticket.spec.ts` (Living Ticket journey with a festival-day preview; reviewer journey).
 
 ### Overselling, payments, recovery, idempotency, tenant isolation
 Covered by the existing integration suites (reservations, payments, payment-reconciliation, database-invariants,
@@ -174,30 +174,52 @@ additionally covers the new programme and guide tables (composite FKs, tested).
 
 ## 7. Visual review
 
+All three interfaces were re-captured on the M5 production build, desktop and mobile (48 screenshots in [`m5/`](m5/),
+from the e2e journeys with axe):
+
 | | Desktop | Mobile |
 | --- | --- | --- |
+| Attendee home | ![](m5/desktop-home.jpg) | ![](m5/mobile-home.jpg) |
+| Event and tickets | ![](m5/desktop-event-tickets.jpg) | ![](m5/mobile-event-tickets.jpg) |
+| Checkout (declined → retry) | ![](m5/desktop-checkout-declined.jpg) | ![](m5/mobile-checkout-declined.jpg) |
 | Living Ticket, before the event | ![](m5/desktop-living-ticket-before.jpg) | ![](m5/mobile-living-ticket-before.jpg) |
 | Living Ticket, festival-day preview | ![](m5/desktop-living-ticket-live.jpg) | ![](m5/mobile-living-ticket-live.jpg) |
+| Organizer intelligence | ![](m5/desktop-organizer-intelligence.jpg) | ![](m5/mobile-organizer-intelligence.jpg) |
+| Organizer approval | ![](m5/desktop-organizer-approval.jpg) | ![](m5/mobile-organizer-approval.jpg) |
+| Organizer outcome | ![](m5/desktop-organizer-outcome.jpg) | ![](m5/mobile-organizer-outcome.jpg) |
+| Control Center health | ![](m5/desktop-control-health.jpg) | ![](m5/mobile-control-health.jpg) |
+| Control Center incident | ![](m5/desktop-control-incident.jpg) | ![](m5/mobile-control-incident.jpg) |
 | Control Center as a reviewer | ![](m5/desktop-control-reviewer.jpg) | ![](m5/mobile-control-reviewer.jpg) |
 
-- **Attendee** (immersive, editorial): the Living Ticket keeps the paper-ticket card (photo, dashed tear line, QR) and
-  adds a quiet companion in the same type system; lime marks your bookings, violet marks "live", amber marks clashes.
-  Adjusted during review: Now/Next markers only on the day; finished days collapse during the event; "On now" tip.
-- **Organizer** (structured, commercial): unchanged since the M3/M4 review; checked in the e2e journeys (desktop and
-  mobile) with axe; screenshots in [m3/](m3/).
-- **Control Center** (technical, dense): reviewer notice, controls removed rather than disabled, status shown as text;
-  package panel states whether an external agent is connected.
-- Not changed, by your earlier decision: existing imagery.
+- **Attendee** (immersive, editorial): consistent type, imagery and lime/obsidian palette; the Living Ticket keeps the
+  paper-ticket card (photo, tear line, QR) and adds a quiet companion — lime for your bookings, violet for "live",
+  amber for clashes. Adjusted during review: Now/Next markers only on the day; finished days collapse; "On now" tip.
+- **Organizer** (structured, commercial, light surface): evidence, proposal, assumptions and risks read as one card;
+  the approval screen shows exactly what is approved, including on mobile. Fixed during review: the "Searches that
+  found nothing" grid filled empty cells with a grey block (now plain cell borders).
+- **Control Center** (technical, dense, dark): clear live-vs-simulated separation, reviewer notice, controls removed
+  rather than disabled for reviewers, the package panel says whether an external agent is connected.
+- Screenshots come from the local test database, so they include e2e fixture names (e.g. "E2E Festival") rather than the
+  seeded Halcyon Shore data you will see on the deployed preview.
+- Not changed, by your decision: existing imagery.
 
 ## 8. Demo preparation
 
-- [docs/demo.md](../demo.md): exact URLs, accounts, password sources and step-by-step for every feature, before/after
-  checklists.
-- **Sunset Sessions scenario preserved and repeatable:** on Neon it had already been run to completion (recommendation
-  published, AI-created second session live, 1 live order). `pnpm demo:reset --env-file=.env.neon` archives that
-  run without deleting anything (recommendation history, archived experience with closed sales, orders, approvals
-  and audit untouched) so *Run demand analysis* recreates the opportunity from the same signals. Found and fixed while
-  testing it: the second run would have failed on the reused draft slug.
+- [docs/demo.md](../demo.md): exact URLs, accounts, password sources and a step-by-step walkthrough of every feature.
+- [docs/manual-testing.md](../manual-testing.md): numbered manual test steps with expected results (gate, attendee,
+  Living Ticket, organizer loop and permissions, Control Center admin and reviewer, accessibility, local-only checks,
+  pre-recording reset).
+- **Sunset Sessions on Neon is kept unchanged, as you decided**: recommendation published, AI-created second session
+  live (0 tickets), your earlier test order. It will be reset immediately before recording the final video.
+- **Reset command — documented, safe, repeatable** ([operations.md § Demo reset](../operations.md#demo-reset)):
+  - `pnpm demo:reset --env-file=.env.neon` is a **dry run** (read-only): today it reports it would archive the
+    published recommendation and *Sunset Sessions on the Pier · Second session* (0 tickets, 0 pending approvals).
+  - `pnpm demo:reset --env-file=.env.neon --confirm` applies it in one transaction and prints before/result/after.
+  - Refuses `APP_ENV=production`; a remote database only with an explicitly named env file; deletes nothing (archive
+    + closed sales; tickets, orders, payments, approvals and audit untouched); writes `demo.scenario_reset` to the
+    audit trail; only AI-created experiences are touched; a publication still awaiting approval can no longer execute.
+  - Tested: full loop → reset → loop again; a second reset is a no-op; the dry run changes nothing; a pending approval
+    fails safely. Found and fixed while testing: the second run would have failed on the reused draft slug.
 
 ## 9. Release
 
@@ -205,7 +227,7 @@ additionally covers the new programme and guide tables (composite FKs, tested).
 | --- | --- |
 | Neon | Migrations 0012–0013 applied as `gothere_migrator` (runtime grants re-applied); seed re-run (adds programme and guide; idempotent, no admin seeded); role check passed on direct and pooled connections |
 | Platform accounts on Neon | `admin@control.gothere.test` (platform_admin) and `reviewer@control.gothere.test` (platform_viewer) created; passwords generated into `.env.neon` only |
-| Commit | `ab2d8b3` "Add living ticket, read-only reviewers and M5 verification" (this report's final numbers in a follow-up docs commit) |
+| Commits | `ab2d8b3` "Add living ticket, read-only reviewers and M5 verification"; `4f380ca` release results; then "Make demo reset a dry run by default and add manual testing" (dry-run/--confirm reset, manual testing instructions, full M5 screenshot set, organizer grid fix) |
 | CI | Passed on `ab2d8b3` (typecheck, lint, boundaries, unit, integration, drift, seed twice, build, Playwright, audit): https://github.com/mihaiciradev/gothere/actions/runs/46166347173 |
 | Vercel production | Ready, aliased to https://gothere.mihaic.me |
 | Checked from outside | `/`, `/tickets`, `/control` → 303 to `/access`; `/api/events` and `POST /api/control/simulations` → 401 (gate); `/privacy` 200; cron → its own "Invalid operations credentials"; webhook → "Invalid notification signature"; CSP, HSTS, nosniff, `X-Frame-Options: DENY` present |
@@ -242,10 +264,11 @@ additionally covers the new programme and guide tables (composite FKs, tested).
      `irina@tidal.gothere.test` (owner), `radu@tidal.gothere.test` (analyst), `sam@northlight.gothere.test` (other tenant).
    - Site gate: the `SITE_ACCESS_PASSWORD` you set on Vercel (not stored anywhere I can read; if lost, set a new one in
      Vercel → Settings → Environment Variables → Production and redeploy).
-2. **Decide whether to reset the Sunset Sessions scenario on Neon.** It currently shows your completed run
-   (recommendation published, second session live, 1 live order) — itself a good demonstration of actual-vs-estimated
-   attribution. To show the loop from the start: `pnpm demo:reset --env-file=.env.neon` (archives, deletes nothing).
-3. Follow [docs/demo.md](../demo.md).
+2. **Run the manual tests** in [docs/manual-testing.md](../manual-testing.md) (§1–§7, about 40 minutes). They also cover
+   what I could not check myself: everything behind the gate on the deployment.
+3. **Immediately before recording**: [manual-testing §9](../manual-testing.md#9-before-recording-the-final-video-sunset-sessions-reset)
+   — dry run, then `pnpm demo:reset --env-file=.env.neon --confirm`, then *Run demand analysis*; follow
+   [docs/demo.md](../demo.md).
 
 **Decisions**
 
@@ -256,6 +279,10 @@ additionally covers the new programme and guide tables (composite FKs, tested).
 5. **Payment failure scenarios on the deployed preview**: keep off (default) or set `PAYMENT_SIMULATOR_SCENARIOS=enabled`.
 6. **Gate removal**: keep the site gated (as instructed) until you sign off; then `SITE_ACCESS=open`.
 7. Which gap to build next (§1): I recommend the waitlist notification (highest demonstration value).
+
+Already decided (recorded): single human approval for HIGH actions; existing imagery kept; no public admin
+credentials; no paid infrastructure; runtime AI ≤ US$0.20/month; Sunset Sessions on Neon kept until the recording;
+no Cursor credits until you authorize them.
 
 **Hygiene**
 
