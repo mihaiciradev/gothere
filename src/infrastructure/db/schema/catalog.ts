@@ -46,7 +46,7 @@ export const events = pgTable(
     status: eventStatus("status").notNull().default("draft"),
     category: eventCategory("category").notNull().default("festival"),
     heroImageUrl: text("hero_image_url"),
-    /** Attribution for licensed imagery, e.g. "Photo: Jane Doe / Unsplash". */
+    /** Attribution for licensed imagery, e.g. "Photo: Jane Doe / Pixabay". */
     heroImageCredit: text("hero_image_credit"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -58,7 +58,8 @@ export const events = pgTable(
     unique("events_id_org_unique").on(t.id, t.organizationId),
     index("events_org_idx").on(t.organizationId),
     index("events_status_starts_idx").on(t.status, t.startsAt),
-    check("events_hero_image_https", sql`${t.heroImageUrl} IS NULL OR ${t.heroImageUrl} LIKE 'https://%'`),
+    // Self-hosted media library (/media/…) or an https URL.
+    check("events_hero_image_source", sql`${t.heroImageUrl} IS NULL OR ${t.heroImageUrl} LIKE 'https://%' OR ${t.heroImageUrl} ~ '^/media/[a-z0-9-]+\\.webp$'`),
     slugCheck("events_slug_format", t.slug),
     check("events_time_order", sql`${t.endsAt} > ${t.startsAt}`),
   ],

@@ -24,12 +24,12 @@ export function AuthPage({ mode, searchParams }: { mode: "sign-in" | "sign-up"; 
     <div className="grid min-h-[100svh] md:grid-cols-2">
       <div className="relative hidden md:block">
         <Photo
-          src="https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3"
+          src="/media/auth-panel.webp"
           alt=""
           sizes="50vw"
           fill
           priority
-          credit="Photo: Yvette de Wit / Unsplash"
+          credit="Photo: Activedia / Pixabay"
         />
         <div className="absolute inset-0 scrim-bottom" />
         <p className="absolute bottom-12 left-12 max-w-md font-display text-5xl font-semibold leading-[0.95] tracking-[-0.03em] text-offwhite">

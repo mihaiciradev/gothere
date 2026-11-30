@@ -10,7 +10,10 @@ import { type CatalogFilters, catalogFiltersSchema, getCatalogFacets, listPublis
 import { Concierge } from "../_components/concierge";
 import { DemandBeacon } from "../_components/demand-beacon";
 
-export const metadata: Metadata = { title: "Discover" };
+export const metadata: Metadata = {
+  title: "Discover",
+  description: "Festivals, concerts and the experiences around them: browse what is on and book in a few taps.",
+};
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

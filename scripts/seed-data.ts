@@ -1,7 +1,7 @@
 /**
  * Fictional demonstration ecosystem. All names, venues, artists and people are invented.
  * Email domains use the reserved .test TLD so they can never reach a real inbox.
- * Photography: Unsplash License (free commercial use); sources and credits in docs/assets.md.
+ * Photography: Pixabay Content License (free commercial use); sources and credits in docs/assets.md.
  */
 
 export type SeedUser = {
@@ -41,8 +41,9 @@ export const seedOrganizations: SeedOrganization[] = [
   { slug: "northlight-live", name: "Northlight Live", members: [{ user: "sam", role: "owner" }] },
 ];
 
-const unsplash = (id: string) => `https://images.unsplash.com/${id}`;
-const credit = (name: string) => `Photo: ${name} / Unsplash`;
+/** Self-hosted, optimized renditions in public/media (sources and licence: docs/assets.md). */
+const media = (slot: string) => `/media/${slot}.webp`;
+const credit = (name: string) => (/^\d+$/.test(name) ? "Photo: Pixabay" : `Photo: ${name} / Pixabay`);
 
 type SeedInventory = { name: string; description?: string; priceMinor: number; capacity: number; maxPerOrder?: number };
 
@@ -132,8 +133,8 @@ export const seedEvents: SeedEvent[] = [
     timeZone: "Europe/Bucharest",
     startsAt: "2027-07-09T14:00:00+03:00",
     endsAt: "2027-07-12T06:00:00+03:00",
-    heroImageUrl: unsplash("photo-1705852971897-36ed5c9b02b1"),
-    heroImageCredit: credit("Aleksei Zhivilov"),
+    heroImageUrl: media("halcyon-shore-2027"),
+    heroImageCredit: credit("thekaleidoscope"),
     admissions: [
       { name: "3-Day General Admission", description: "All stages, all three days.", priceMinor: 18900, capacity: 12000 },
       { name: "3-Day VIP", description: "Dedicated entrance, shaded terrace and lockers.", priceMinor: 34900, capacity: 1200, maxPerOrder: 4 },
@@ -149,8 +150,8 @@ export const seedEvents: SeedEvent[] = [
         location: "North Pier",
         startsAt: "2027-07-10T19:30:00+03:00",
         endsAt: "2027-07-10T21:00:00+03:00",
-        imageUrl: unsplash("photo-1696526290028-83653c91fb16"),
-        imageCredit: credit("Caleb Bennetts"),
+        imageUrl: media("sunset-sessions-pier"),
+        imageCredit: credit("11514282"),
         inventory: { name: "Sunset Sessions · Saturday", priceMinor: 3000, capacity: 150, maxPerOrder: 2 },
       },
       {
@@ -161,8 +162,8 @@ export const seedEvents: SeedEvent[] = [
         location: "East Dune Deck",
         startsAt: "2027-07-11T06:30:00+03:00",
         endsAt: "2027-07-11T07:45:00+03:00",
-        imageUrl: unsplash("photo-1649874818787-d654d65a670f"),
-        imageCredit: credit("Fito García"),
+        imageUrl: media("sunrise-dune-yoga"),
+        imageCredit: credit("Pexels"),
         inventory: { name: "Sunrise Yoga · Sunday", priceMinor: 1800, capacity: 80, maxPerOrder: 2 },
       },
       {
@@ -173,8 +174,8 @@ export const seedEvents: SeedEvent[] = [
         location: "Studio Tent",
         startsAt: "2027-07-10T15:00:00+03:00",
         endsAt: "2027-07-10T16:15:00+03:00",
-        imageUrl: unsplash("photo-1470225620780-dba8ba36b745"),
-        imageCredit: credit("Marcela Laskoski"),
+        imageUrl: media("producer-talk-backstage"),
+        imageCredit: credit("picjumbo_com"),
         inventory: { name: "Producer Talk", priceMinor: 1500, capacity: 120, maxPerOrder: 4 },
       },
       {
@@ -185,8 +186,8 @@ export const seedEvents: SeedEvent[] = [
         location: "Driftwood Pavilion",
         startsAt: "2027-07-09T20:00:00+03:00",
         endsAt: "2027-07-09T22:30:00+03:00",
-        imageUrl: unsplash("photo-1750271328328-64ebf9c6e0b0"),
-        imageCredit: credit("sidath vimukthi"),
+        imageUrl: media("black-sea-chefs-table"),
+        imageCredit: credit("Pexels"),
         inventory: { name: "Chef's Table · Friday", priceMinor: 9500, capacity: 40, maxPerOrder: 2 },
       },
     ],
@@ -207,8 +208,8 @@ export const seedEvents: SeedEvent[] = [
     timeZone: "Europe/Bucharest",
     startsAt: "2027-06-18T19:00:00+03:00",
     endsAt: "2027-06-20T01:00:00+03:00",
-    heroImageUrl: unsplash("photo-1776477073641-783c11379be7"),
-    heroImageCredit: credit("Ted Vardalos"),
+    heroImageUrl: media("blue-hour-jazz-nights-2027"),
+    heroImageCredit: credit("yunje5054"),
     admissions: [
       { name: "Two-Night Pass", description: "Reserved seating both evenings.", priceMinor: 7000, capacity: 400, maxPerOrder: 4 },
       { name: "Friday Only", priceMinor: 4000, capacity: 300, maxPerOrder: 4 },
@@ -222,8 +223,8 @@ export const seedEvents: SeedEvent[] = [
         location: "Theatre Bar",
         startsAt: "2027-06-19T23:15:00+03:00",
         endsAt: "2027-06-20T00:45:00+03:00",
-        imageUrl: unsplash("photo-1511192336575-5a79af67a629"),
-        imageCredit: credit("Chris Bair"),
+        imageUrl: media("late-set-trumpet-trio"),
+        imageCredit: credit("Domebil"),
         inventory: { name: "Late Set · Saturday", priceMinor: 2200, capacity: 60, maxPerOrder: 2 },
       },
     ],
@@ -242,8 +243,8 @@ export const seedEvents: SeedEvent[] = [
     timeZone: "Europe/Bucharest",
     startsAt: "2027-08-21T18:00:00+03:00",
     endsAt: "2027-08-22T02:00:00+03:00",
-    heroImageUrl: unsplash("photo-1758272133693-d2124dbe00de"),
-    heroImageCredit: credit("Vitaly Gariev"),
+    heroImageUrl: media("afterglow-rooftop-sessions-2027"),
+    heroImageCredit: credit("ANTHR_Photoblog"),
     admissions: [
       { name: "Rooftop Entry", priceMinor: 4500, capacity: 600, maxPerOrder: 6 },
       { name: "Terrace Table for Four", description: "A reserved table on the west terrace for four guests.", priceMinor: 26000, capacity: 20, maxPerOrder: 1 },
@@ -257,8 +258,8 @@ export const seedEvents: SeedEvent[] = [
         location: "West Terrace",
         startsAt: "2027-08-21T18:00:00+03:00",
         endsAt: "2027-08-21T19:30:00+03:00",
-        imageUrl: unsplash("photo-1485872299829-c673f5194813"),
-        imageCredit: credit("Michael Discenza"),
+        imageUrl: media("golden-hour-aperitivo"),
+        imageCredit: credit("Engin_Akyurt"),
         inventory: { name: "Aperitivo · Saturday", priceMinor: 2500, capacity: 80, maxPerOrder: 4 },
       },
     ],
@@ -277,8 +278,8 @@ export const seedEvents: SeedEvent[] = [
     timeZone: "Europe/Bucharest",
     startsAt: "2027-09-03T16:00:00+03:00",
     endsAt: "2027-09-05T23:00:00+03:00",
-    heroImageUrl: unsplash("photo-1598148678545-d4c563da3d0a"),
-    heroImageCredit: credit("Liang Gao"),
+    heroImageUrl: media("echo-valley-sessions-2027"),
+    heroImageCredit: credit("ivandequito"),
     admissions: [{ name: "Weekend Pass", description: "Both days, camping included.", priceMinor: 12900, capacity: 2500 }],
     experiences: [
       {
@@ -289,8 +290,8 @@ export const seedEvents: SeedEvent[] = [
         location: "Trailhead Gate",
         startsAt: "2027-09-04T17:00:00+03:00",
         endsAt: "2027-09-04T19:00:00+03:00",
-        imageUrl: unsplash("photo-1786476126300-18f4a30df025"),
-        imageCredit: credit("Josh"),
+        imageUrl: media("valley-ridge-hike"),
+        imageCredit: credit("zapCulture"),
         inventory: { name: "Ridge Hike", priceMinor: 2000, capacity: 60, maxPerOrder: 4 },
       },
     ],
@@ -318,8 +319,8 @@ export const seedEvents: SeedEvent[] = [
     timeZone: "Europe/Bucharest",
     startsAt: "2027-02-12T18:00:00+02:00",
     endsAt: "2027-02-14T02:00:00+02:00",
-    heroImageUrl: unsplash("photo-1769897781930-2055fce6ea91"),
-    heroImageCredit: credit("Stefan Szankowski"),
+    heroImageUrl: media("lumen-nights-winter-2027"),
+    heroImageCredit: credit("Surprising_Media"),
     admissions: [{ name: "Festival Wristband", priceMinor: 7500, capacity: 4000 }],
     experiences: [],
   },
@@ -337,8 +338,8 @@ export const seedEvents: SeedEvent[] = [
     timeZone: "Europe/Bucharest",
     startsAt: "2027-10-15T21:00:00+03:00",
     endsAt: "2027-10-17T21:00:00+03:00",
-    heroImageUrl: unsplash("photo-1566737236500-c8ac43014a67"),
-    heroImageCredit: credit("Aleksandr Popov"),
+    heroImageUrl: media("signal-noise-weekender-2027"),
+    heroImageCredit: credit("Pexels"),
     admissions: [
       { name: "Weekender Pass", priceMinor: 9500, capacity: 3500 },
       { name: "Saturday Night", priceMinor: 5500, capacity: 1500 },
@@ -352,16 +353,11 @@ export const seedEvents: SeedEvent[] = [
         location: "Room B",
         startsAt: "2027-10-17T15:00:00+03:00",
         endsAt: "2027-10-17T17:00:00+03:00",
-        imageUrl: unsplash("photo-1594623930572-300a3011d9ae"),
-        imageCredit: credit("Aleksandr Popov"),
+        imageUrl: media("modular-synth-workshop"),
+        imageCredit: credit("yannickmcosta"),
         inventory: { name: "Modular Workshop", priceMinor: 3500, capacity: 24, maxPerOrder: 2 },
       },
     ],
   },
 ];
 
-/** Editorial imagery that is not tied to a single record (homepage atmosphere). */
-export const ambientImagery = [
-  { url: unsplash("photo-1470229722913-7c0e2dbbafd3"), credit: credit("Yvette de Wit") },
-  { url: unsplash("photo-1603910234616-3b5f4a6be2b4"), credit: credit("Samuel Regan-Asante") },
-];

@@ -6,9 +6,16 @@ const spaceGrotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap" });
 
+const description =
+  "The next generation of live experiences. Discover festivals and concerts, book tickets and add-ons, and keep it all in one living ticket.";
+
 export const metadata: Metadata = {
-  title: { default: "gothere", template: "%s · gothere" },
-  description: "The next generation of live experiences.",
+  metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
+  applicationName: "gothere",
+  title: { default: "gothere — live experiences", template: "%s · gothere" },
+  description,
+  openGraph: { type: "website", siteName: "gothere", locale: "en_GB", title: "gothere — live experiences", description },
+  twitter: { card: "summary_large_image", title: "gothere — live experiences", description },
 };
 
 export const viewport: Viewport = {

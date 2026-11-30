@@ -159,7 +159,7 @@ measured at 0–0.002). `MotionConfig reducedMotion="user"` disables transform a
 identical server/client markup. GSAP was not added: Motion covers the sequences needed, and a second animation runtime
 would add weight without a visible gain.
 
-**Imagery.** Unsplash URLs resized by their CDN via a custom `next/image` loader; sources in [assets.md](assets.md).
+**Imagery.** Self-hosted WebP renditions in `public/media`, chosen per width by a custom `next/image` loader; sources in [assets.md](assets.md).
 
 ## Organizer interface (M3)
 

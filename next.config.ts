@@ -21,9 +21,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   images: {
-    // Unsplash images are resized by their CDN; see src/components/media/image-loader.ts.
+    // Self-hosted media library with pre-rendered widths; see src/components/media/image-loader.ts.
     loader: "custom",
     loaderFile: "./src/components/media/image-loader.ts",
+    deviceSizes: [480, 640, 960, 1280],
   },
   turbopack: {
     rules: {

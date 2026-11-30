@@ -64,7 +64,7 @@ export default function PrivacyPage() {
 
       <Section title="Where it runs">
         <li>Application hosting: Vercel. Database: Neon PostgreSQL in the EU (Frankfurt).</li>
-        <li>Event photography is loaded from Unsplash’s image CDN, which can see your IP address when images load.</li>
+        <li>Event photography is served from our own hosting; no third party sees your image requests.</li>
       </Section>
 
       <Section title="Your choices">

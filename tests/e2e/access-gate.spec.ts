@@ -69,7 +69,8 @@ test.describe("content security policy", () => {
       const csp = response!.headers()["content-security-policy"] ?? "";
       expect(csp).toContain("frame-ancestors 'none'");
       expect(csp).toContain("object-src 'none'");
-      expect(csp).toContain("img-src 'self' data: blob: https://images.unsplash.com");
+      expect(csp).toContain("img-src 'self' data: blob:");
+      expect(csp).not.toContain("unsplash");
       await page.waitForLoadState("networkidle");
     }
     expect(violations).toEqual([]);

@@ -1,6 +1,6 @@
 # Project state
 
-Last updated: 2026-11-28 · Current milestone: **M5 complete — awaiting CTO review**. No further milestone is planned until the review is closed.
+Last updated: 2026-11-30 · Current milestone: **M5 complete — awaiting CTO review**. No further milestone is planned until the review is closed.
 
 Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-report.md](reports/m1-report.md) · [reports/m2-report.md](reports/m2-report.md) · [reports/m3-report.md](reports/m3-report.md) · [reports/m4-report.md](reports/m4-report.md) · [reports/m5-report.md](reports/m5-report.md) · demo: [demo.md](demo.md).
 
@@ -45,11 +45,16 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 - Cursor adapter verified against the published contract; race-free monthly ceiling, maximum run duration.
 - Quality: 235 Vitest tests (63 unit, 172 integration), Playwright desktop + mobile with axe (56 passed).
 
+## Brand and media refresh (2026-11-30, CTO request)
+
+- Brand symbol (rising trajectory to a lime point), favicon SVG/ICO, Apple touch and app icons, web manifest, Open Graph image and fuller page metadata (event pages carry their own title and summary).
+- Photography replaced with curated Pixabay images, self-hosted as WebP renditions in `public/media` (migration 0016 remaps existing rows); Unsplash removed from CSP. Sources and licence: [assets.md](assets.md). Originals for the film: `E:\gothere-film\library`.
+
 ## Pre-M4 readiness (2026-11-28)
 
 - Neon migrated (through 0008), seeded, restricted runtime role verified on direct and pooled connections; no administrator account. See [operations.md § Neon setup](operations.md#neon-setup).
 - AI budget is a hard ceiling under concurrency (atomic reservations, migration 0008). Live Haiku inference verified for concierge, organiser agent and briefs: 26 calls, US$0.008605 total (cap US$0.02). See [operations.md § Runtime AI](operations.md#runtime-ai).
-- CTO decisions recorded: single human approval for HIGH actions; keep current imagery; no public admin credentials; no paid infrastructure; runtime AI ceiling US$0.20/month.
+- CTO decisions recorded: single human approval for HIGH actions; keep current imagery (superseded 2026-11-30, see below); no public admin credentials; no paid infrastructure; runtime AI ceiling US$0.20/month.
 - The production deployment is already public at https://gothere.mihaic.me (Git-connected; R-23).
 
 ## Known limitations
@@ -59,7 +64,7 @@ Review packages: [reports/m0-report.md](reports/m0-report.md) · [reports/m1-rep
 - Notifications are in-app only (no email or push).
 - Organizer screens cover intelligence and approvals; event, inventory, programme and guide editing are API/seed-only.
 - No email verification, password reset or social sign-in. QR codes are display-only (no check-in).
-- Imagery is hotlinked from Unsplash (R-17). CSP allows inline scripts (PPR, ADR-0011).
+- CSP allows inline scripts (PPR, ADR-0011).
 - Load numbers are from one laptop process; production capacity on Vercel + Neon is projected, not measured.
 
 ## Next actions (after the M5 review)

@@ -36,7 +36,7 @@ test.describe("metrics", () => {
           lcpMs: Math.round(w.__lcp),
           cls: Number(w.__cls.toFixed(3)),
           jsKb: kb((r) => r.name.endsWith(".js") || r.initiatorType === "script"),
-          imageKb: kb((r) => r.initiatorType === "img" || r.name.includes("images.unsplash.com")),
+          imageKb: kb((r) => r.initiatorType === "img" || r.name.includes("/media/")),
           fontKb: kb((r) => /\.woff2?$/.test(r.name)),
         };
       });

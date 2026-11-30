@@ -37,7 +37,7 @@ export function SiteFooter() {
         <Wordmark className="block text-[clamp(4rem,19vw,17rem)] leading-[0.8] text-offwhite/95" />
         <div className="mt-6 flex flex-wrap justify-between gap-2 label text-graphite-400">
           <span>EPS CTO challenge · gothere prototype</span>
-          <span>Photography via Unsplash · credits on each page</span>
+          <span>Photography via Pixabay · credits on each page</span>
         </div>
       </div>
     </footer>

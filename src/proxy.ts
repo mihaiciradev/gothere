@@ -33,6 +33,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Static assets and image optimisation never need the gate (they carry no data).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  // Static assets, brand icons and the public media library never need the gate (they carry no data).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|icon.svg|apple-icon.png|manifest.webmanifest|opengraph-image|media/|brand/).*)"],
 };

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -19,6 +20,12 @@ import { type PanelGroup, type PanelItem, TicketPanel } from "./ticket-panel";
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  await connection();
+  const event = await loadEvent((await params).slug);
+  return { title: event.title, description: event.summary };
+}
 
 export default function EventPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (

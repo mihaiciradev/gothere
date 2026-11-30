@@ -70,7 +70,7 @@ export function contentSecurityPolicy(options: { dev: boolean; https: boolean })
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${options.dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://images.unsplash.com",
+    "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src 'self'${options.dev ? " ws: wss:" : ""}`,
     "media-src 'self'",
